@@ -7,12 +7,14 @@ import { primaryButton, secondaryButton, friendlyAuthError } from '../lib/auth'
 
 type Props = {
   language: string
+  role?: 'learner' | 'teacher'
   onLogin: () => void
 }
 
 const MIN_PASSWORD = 8
 
-export default function Signup({ language, onLogin }: Props) {
+export default function Signup({ language, role = 'learner', onLogin }: Props) {
+  const teacher = role === 'teacher'
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -34,7 +36,7 @@ export default function Signup({ language, onLogin }: Props) {
     }
     setLoading(true)
     // Kept until the profile is created, which may happen after the user confirms their email.
-    savePending({ language, username: username.trim() })
+    savePending({ language, username: username.trim(), role })
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
@@ -54,9 +56,11 @@ export default function Signup({ language, onLogin }: Props) {
 
   return (
     <AuthShell
-      kicker="ALMOST THERE"
-      title="CREATE_PROFILE"
-      subtitle={<>Path selected: <span style={{ color: '#00fff7' }}>[{resolvePath(language).field.toUpperCase()}]</span></>}
+      kicker={teacher ? 'FOR TEACHERS' : 'ALMOST THERE'}
+      title={teacher ? 'TEACHER_ACCOUNT' : 'CREATE_PROFILE'}
+      subtitle={teacher
+        ? <>Create classes, add students with a username and password, follow their progress and chat with them.</>
+        : <>Path selected: <span style={{ color: '#00fff7' }}>[{resolvePath(language).field.toUpperCase()}]</span></>}
     >
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <Field label="USERNAME" placeholder="what should we call you?" value={username} onChange={e => setUsername(e.target.value)} autoComplete="nickname" />
@@ -69,7 +73,7 @@ export default function Signup({ language, onLogin }: Props) {
         </button>
       </form>
       <Divider />
-      <GoogleButton onError={setError} beforeRedirect={() => savePending({ language })} />
+      <GoogleButton onError={setError} beforeRedirect={() => savePending({ language, role })} />
       <button onClick={onLogin} style={secondaryButton}>[ I ALREADY HAVE AN ACCOUNT ]</button>
     </AuthShell>
   )

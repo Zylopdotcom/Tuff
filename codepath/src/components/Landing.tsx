@@ -3,9 +3,10 @@ import { useEffect, useRef } from 'react'
 type Props = {
   onStart: () => void
   onLogin: () => void
+  onTeacher: () => void
 }
 
-export default function Landing({ onStart, onLogin }: Props) {
+export default function Landing({ onStart, onLogin, onTeacher }: Props) {
   const canvasRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -68,17 +69,18 @@ export default function Landing({ onStart, onLogin }: Props) {
             WHAT WILL<br />YOU BUILD?
           </div>
           <div style={{ color: '#4af9', fontSize: '13px', letterSpacing: '1px', marginBottom: '40px', lineHeight: 1.9 }}>
-            Answer 4 questions. Get your perfect language.<br />
+            Chat with EduBot. Get your field and first language.<br />
             Then follow your personalized learning roadmap.
           </div>
           <div style={{ display: 'flex', gap: '16px', justifyContent: 'center', flexWrap: 'wrap' }}>
           <button className="cp-btn-primary" onClick={onStart}>[ START_NOW ]</button>
           <button className="cp-btn-secondary" onClick={onLogin}>[ LOGIN ]</button>
+          <button className="cp-btn-secondary" onClick={onTeacher}>[ I'M A TEACHER ]</button>
           </div>
         </div>
 
         <div style={{ display: 'flex', justifyContent: 'center', gap: '56px', padding: '24px 32px', borderTop: '1px solid #00fff711', borderBottom: '1px solid #00fff711', margin: '0 48px' }}>
-          {[['LANGUAGES', '04'], ['QUIZ_TIME', '2min'], ['ROADMAP_STEPS', '05'], ['COST', 'FREE']].map(([label, val]) => (
+          {[['PATHS', '07'], ['QUIZ_TIME', '2min'], ['ROADMAP_STEPS', '05'], ['COST', 'FREE']].map(([label, val]) => (
             <div key={label} style={{ textAlign: 'center' }}>
               <div style={{ color: '#4af7', fontSize: '10px', letterSpacing: '2px', marginBottom: '6px' }}>{label}</div>
               <div style={{ fontSize: '20px' }}>{val}</div>

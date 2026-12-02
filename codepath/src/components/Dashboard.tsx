@@ -1,5 +1,6 @@
 import StepView from './StepView'
 import Interview from './Interview'
+import ClassChat from './ClassChat'
 import { useState, useEffect, useRef } from 'react'
 import { resolvePath } from '../data/languages'
 import { resourceUrl } from '../data/resources'
@@ -79,6 +80,14 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
     const { error } = await supabase.from('users').update({ badges: next }).eq('id', user.id)
     if (error) console.error('Failed to save badges:', error.message)
   }
+
+  // Students: the class their teacher put them in (name shown in the Class section).
+  const [className, setClassName] = useState<string | null>(null)
+  useEffect(() => {
+    if (user.role !== 'student' || !user.class_id) return
+    supabase.from('classes').select('name').eq('id', user.class_id).maybeSingle()
+      .then(({ data }) => setClassName(data?.name ?? null))
+  }, [user.role, user.class_id])
 
   const [completed, setCompleted] = useState<string[]>(user.completed_levels || [])
   const completedRef = useRef<string[]>(user.completed_levels || [])
@@ -196,6 +205,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
           { id: 'stats', icon: '▤', label: 'Stats' },
           { id: 'resources', icon: '◎', label: 'Resources' },
           { id: 'interview', icon: '◇', label: 'Mock Interview', short: 'Interview' },
+          ...(user.role === 'student' ? [{ id: 'class', icon: '✉', label: 'Class chat', short: 'Class' }] : []),
         ].map(n => (
           <div key={n.id} className={`nav-icon ${activeNav === n.id ? 'active' : ''}`} onClick={() => setActiveNav(n.id)} title={n.label}>
             <span>{n.icon}</span>
@@ -504,6 +514,13 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
               ))}
             </div>
           </div>
+        )}
+
+        {/* CLASS VIEW (students) */}
+        {activeNav === 'class' && (
+          user.class_id && className
+            ? <ClassChat classId={user.class_id} className={className} userId={user.id} t={t} />
+            : <div style={{ color: t.secondary, fontSize: '12px', lineHeight: 1.8 }}>&gt;&gt; You are not in a class right now. Ask your teacher to add you to one.</div>
         )}
 
         {/* INTERVIEW VIEW */}
