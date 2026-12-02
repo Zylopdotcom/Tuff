@@ -10,19 +10,32 @@ import Settings from './components/Settings'
 import { supabase } from './lib/supabase'
 import { type User, loadProfile, createProfile, takePending } from './lib/profile'
 
+// Email links that failed (expired, already used) come back with the error in the URL.
+function readLinkError() {
+  const params = new URLSearchParams(window.location.hash.slice(1) || window.location.search.slice(1))
+  if (!params.get('error') && !params.get('error_code')) return ''
+  return params.get('error_code') === 'otp_expired'
+    ? '[ ERROR ] That email link has expired or was already used. Log in below, or request a new confirmation email.'
+    : `[ ERROR ] ${params.get('error_description') || 'The sign-in link did not work.'}`
+}
+const LINK_ERROR = readLinkError()
+
 type Screen = 'loading' | 'landing' | 'chat' | 'signup' | 'login' | 'reset-password' | 'dashboard' | 'settings'
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('loading')
+  const [screen, setScreen] = useState<Screen>(LINK_ERROR ? 'login' : 'loading')
   const [language, setLanguage] = useState('')
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
-  const [authError, setAuthError] = useState('')
+  const [authError, setAuthError] = useState(LINK_ERROR)
   const recovering = useRef(false)
 
   useEffect(() => {
     // Accounts used to be kept only in the browser; that copy is no longer used.
     try { localStorage.removeItem('codepath_user') } catch { /* storage unavailable */ }
+
+    // Remove a failed email link's error from the address bar once it has been read.
+    if (LINK_ERROR) window.history.replaceState(null, '', window.location.pathname)
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, newSession) => {
       // Supabase advises not to await its own calls inside this callback, so defer the work.

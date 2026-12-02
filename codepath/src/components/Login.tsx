@@ -14,6 +14,8 @@ export default function Login({ initialError = '', onBack }: Props) {
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(initialError)
   const [info, setInfo] = useState('')
+  // Shown when the account exists but its email was never confirmed (or the link expired).
+  const [canResend, setCanResend] = useState(/expired|confirm/i.test(initialError))
 
   async function handleLogin(e: React.FormEvent) {
     e.preventDefault()
@@ -26,8 +28,23 @@ export default function Login({ initialError = '', onBack }: Props) {
     setLoading(true)
     const { error: loginError } = await supabase.auth.signInWithPassword({ email: email.trim(), password })
     setLoading(false)
-    if (loginError) setError(friendlyAuthError(loginError.message))
+    if (loginError) {
+      setError(friendlyAuthError(loginError.message))
+      setCanResend(/not confirmed/i.test(loginError.message))
+    }
     // On success, App notices the sign-in and opens the dashboard.
+  }
+
+  async function handleResend() {
+    setError('')
+    setInfo('')
+    if (!email.trim()) {
+      setError('[ ERROR ] Type your email above first.')
+      return
+    }
+    const { error: resendError } = await supabase.auth.resend({ type: 'signup', email: email.trim(), options: { emailRedirectTo: window.location.origin } })
+    if (resendError) setError(friendlyAuthError(resendError.message))
+    else { setInfo(`>> A new confirmation link is on its way to ${email.trim()}.`); setCanResend(false) }
   }
 
   async function handleForgot() {
@@ -52,6 +69,9 @@ export default function Login({ initialError = '', onBack }: Props) {
         </div>
         {error && <Message kind="error">{error}</Message>}
         {info && <Message kind="info">{info}</Message>}
+        {canResend && (
+          <button type="button" onClick={handleResend} style={secondaryButton}>[ RESEND CONFIRMATION EMAIL ]</button>
+        )}
         <button type="submit" disabled={loading} style={primaryButton(loading)}>
           {loading ? 'SCANNING...' : '[ ACCESS_CODEPATH ]'}
         </button>
