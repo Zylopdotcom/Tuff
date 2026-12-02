@@ -8,6 +8,7 @@ import { BADGES, badgeById, streakBadges, interviewBadges } from '../lib/badges'
 import { levelKey, pathProgress, logEvent } from '../lib/progress'
 import type { User } from '../lib/profile'
 import { XP, levelInfo, levelXp, interviewXp, type LevelResult } from '../lib/xp'
+import { type Certificate, stepCertKey, pathCertKey, downloadCertificate } from '../lib/certificate'
 
 
 type Props = {
@@ -42,7 +43,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
   const [badges, setBadges] = useState<string[]>(user.badges || [])
   // Mirrors `badges` so awards made in quick succession never see a stale list.
   const badgesRef = useRef<string[]>(user.badges || [])
-  type Toast = { kind: 'badge'; id: string } | { kind: 'xp'; amount: number; reason: string } | { kind: 'levelup'; level: number; title: string }
+  type Toast = { kind: 'badge'; id: string } | { kind: 'xp'; amount: number; reason: string } | { kind: 'levelup'; level: number; title: string } | { kind: 'cert'; title: string }
   const [toasts, setToasts] = useState<Toast[]>([])
 
   const [xp, setXp] = useState<number>(user.xp || 0)
@@ -82,6 +83,38 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
   const completedRef = useRef<string[]>(user.completed_levels || [])
   const progress = pathProgress(lang, completed)
 
+  const [certs, setCerts] = useState<Record<string, string>>(user.certificates || {})
+  const certsRef = useRef<Record<string, string>>(user.certificates || {})
+
+  // What each certificate key stands for on this path.
+  function certificateFor(key: string): Certificate | null {
+    const n = lang.steps.length
+    if (key === pathCertKey(lang.id)) return { key, title: `${lang.field} path`, subtitle: `All ${n} steps completed · first language: ${lang.firstLanguage}`, earnedOn: certs[key] }
+    const m = key.match(/:step:(\d+)$/)
+    if (!key.startsWith(`${lang.id}:`) || !m) return null
+    const i = Number(m[1])
+    return lang.steps[i] ? { key, title: lang.steps[i].name, subtitle: `${lang.field} path · step ${i + 1} of ${n}`, earnedOn: certs[key] } : null
+  }
+
+  // Issues certificates for every finished step (and the whole path), dated when first earned.
+  async function syncCertificates(completedKeys: string[]) {
+    const done = lang.steps.map((st, i) => st.levels.every(l => completedKeys.includes(levelKey(lang.id, i, l.id))))
+    const earned = [
+      ...done.flatMap((d, i) => (d ? [stepCertKey(lang.id, i)] : [])),
+      ...(done.every(Boolean) ? [pathCertKey(lang.id)] : []),
+    ]
+    const fresh = earned.filter(k => !certsRef.current[k])
+    if (fresh.length === 0) return
+    const today = new Date().toISOString()
+    const next = { ...certsRef.current, ...Object.fromEntries(fresh.map(k => [k, today])) }
+    certsRef.current = next
+    setCerts(next)
+    setToasts(prev => [...prev, ...fresh.map(k => ({ kind: 'cert' as const, title: k.endsWith(':path') ? `${lang.field} path` : lang.steps[Number(k.split(':step:')[1])].name }))])
+    onUserUpdate({ certificates: next })
+    const { error } = await supabase.from('users').update({ certificates: next }).eq('id', user.id)
+    if (error) console.error('Failed to save certificates:', error.message)
+  }
+
   // Saves a completed level and awards the level badges.
   async function markComplete(stepIndex: number, levelIndex: number, result: LevelResult) {
     const step = lang.steps[stepIndex]
@@ -97,6 +130,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
     }
     const stepDone = step.levels.every(l => completedRef.current.includes(levelKey(lang.id, stepIndex, l.id)))
     award(['first-level', ...(stepDone ? ['step-cleared'] : [])])
+    syncCertificates(completedRef.current)
   }
 
   // Show each unlock pop-up for a few seconds, one at a time.
@@ -109,6 +143,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
   useEffect(() => {
     // Everyone on the dashboard got their path from EduBot; existing streaks count too.
     award(['pathfinder', ...streakBadges(user.streak || 0)])
+    syncCertificates(completedRef.current) // steps finished before certificates existed
     updateStreak()
   }, [])
 
@@ -417,6 +452,26 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
                 )
               })}
             </div>
+            <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '3px', marginBottom: '16px' }}>[ CERTIFICATES ]</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(260px, 1fr))', gap: '10px', marginBottom: '32px' }}>
+              {Object.keys(certs).map(certificateFor).filter((c): c is Certificate => !!c)
+                .sort((a, b) => (a.key.endsWith(':path') ? -1 : b.key.endsWith(':path') ? 1 : a.key.localeCompare(b.key, undefined, { numeric: true })))
+                .map(c => (
+                  <div key={c.key} className="stat-card" style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '14px 16px', borderColor: t.borderSecondary }}>
+                    <div style={{ fontSize: '26px' }}>📜</div>
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <div style={{ color: t.primary, fontSize: '12px', letterSpacing: '1px' }}>{c.title}</div>
+                      <div style={{ color: t.secondary, fontSize: '10px', marginTop: '2px' }}>Earned {new Date(c.earnedOn).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })}</div>
+                    </div>
+                    <button onClick={() => downloadCertificate(user.username, user.id, c)} style={{ background: 'transparent', border: `1px solid ${t.primary}`, color: t.primary, padding: '6px 10px', fontFamily: t.font, fontSize: '10px', letterSpacing: '1px', cursor: 'pointer', whiteSpace: 'nowrap' }}>
+                      PDF ↓
+                    </button>
+                  </div>
+                ))}
+              {Object.keys(certs).filter(k => k.startsWith(`${lang.id}:`)).length === 0 && (
+                <div style={{ color: t.secondary, fontSize: '11px', lineHeight: 1.7 }}>&gt;&gt; Finish every level in a step to earn its certificate.</div>
+              )}
+            </div>
             <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '3px', marginBottom: '16px' }}>[ ACTIVITY CALENDAR ]</div>
             <div className="stat-card" style={{ marginBottom: '24px' }}>
               <div style={{ display: 'flex', gap: '3px' }}>
@@ -505,6 +560,16 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
             <div>
               <div style={{ color: t.secondary, fontSize: '9px', letterSpacing: '3px', marginBottom: '4px' }}>LEVEL UP</div>
               <div style={{ color: t.primary, fontSize: '14px', letterSpacing: '1px' }}>Level {toast.level} · {toast.title}</div>
+            </div>
+          </div>
+        )
+        if (toast.kind === 'cert') return (
+          <div key={`cert-${toast.title}`} role="status" style={box}>
+            <div style={{ fontSize: '30px' }}>📜</div>
+            <div>
+              <div style={{ color: t.secondary, fontSize: '9px', letterSpacing: '3px', marginBottom: '4px' }}>CERTIFICATE EARNED</div>
+              <div style={{ color: t.primary, fontSize: '14px', letterSpacing: '1px' }}>{toast.title}</div>
+              <div style={{ color: t.secondary, fontSize: '10px', marginTop: '2px' }}>Download it from Stats</div>
             </div>
           </div>
         )
