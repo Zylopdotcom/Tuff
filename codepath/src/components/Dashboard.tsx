@@ -2,6 +2,7 @@ import StepView from './StepView'
 import Interview from './Interview'
 import { useState, useEffect, useRef } from 'react'
 import { resolvePath } from '../data/languages'
+import { resourceUrl } from '../data/resources'
 import { useTheme } from '../lib/ThemeContext'
 import { supabase } from '../lib/supabase'
 import { BADGES, badgeById, streakBadges, interviewBadges } from '../lib/badges'
@@ -406,7 +407,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
                 </div>
                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                   {step.resources.map(r => (
-                    <span key={r} style={{ background: t.bgTertiary, border: `1px solid ${t.border}`, color: t.secondary, fontSize: '11px', padding: '4px 12px', letterSpacing: '1px' }}>{r}</span>
+                    <a key={r} href={resourceUrl(r)} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} style={{ background: t.bgTertiary, border: `1px solid ${t.border}`, color: t.secondary, fontSize: '11px', padding: '4px 12px', letterSpacing: '1px', textDecoration: 'none' }}>{r} ↗</a>
                   ))}
                 </div>
               </div>
@@ -527,13 +528,13 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(200px, 1fr))', gap: '10px' }}>
                     {step.resources.map(r => (
-                      <div key={r} style={{ background: t.bgSecondary, border: `1px solid ${t.border}`, padding: '16px 20px', cursor: 'pointer', transition: 'border-color 0.2s' }}
+                      <a key={r} href={resourceUrl(r)} target="_blank" rel="noopener noreferrer" style={{ display: 'block', textDecoration: 'none', background: t.bgSecondary, border: `1px solid ${t.border}`, padding: '16px 20px', cursor: 'pointer', transition: 'border-color 0.2s' }}
                         onMouseEnter={e => (e.currentTarget.style.borderColor = t.primary)}
                         onMouseLeave={e => (e.currentTarget.style.borderColor = t.border)}
                       >
                         <div style={{ color: t.primary, fontSize: '12px', letterSpacing: '1px', marginBottom: '4px' }}>{r}</div>
-                        <div style={{ color: t.secondary, fontSize: '10px' }}>&gt;&gt; Open resource</div>
-                      </div>
+                        <div style={{ color: t.secondary, fontSize: '10px' }}>&gt;&gt; Open resource ↗</div>
+                      </a>
                     ))}
                   </div>
                 </div>
