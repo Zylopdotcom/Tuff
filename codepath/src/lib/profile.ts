@@ -15,12 +15,24 @@ export type User = {
   completed_levels?: string[]
   xp?: number
   certificates?: Record<string, string> // certificate key -> ISO date earned
+  role?: 'learner' | 'teacher' | 'student'
+  class_id?: string | null // students only: the class their teacher put them in
+}
+
+// Students log in with a username; Supabase Auth needs an email, so the class-admin Edge Function
+// gives each one an internal address that never receives mail. Keep in sync with that function.
+export const STUDENT_EMAIL_DOMAIN = 'students.codepath.app'
+
+// The login box accepts an email, or a student's username.
+export function loginEmail(identifier: string) {
+  const id = identifier.trim().toLowerCase()
+  return id.includes('@') ? id : `${id}@${STUDENT_EMAIL_DOMAIN}`
 }
 
 // Signup can leave the page (Google sign-in, or confirming the email), so the chosen
 // path and username are kept here until the profile is created.
 const PENDING_KEY = 'codepath_pending_signup'
-type Pending = { language: string; username?: string }
+type Pending = { language: string; username?: string; role?: 'learner' | 'teacher' }
 
 export function savePending(p: Pending) {
   try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)) } catch { /* storage unavailable */ }
@@ -49,10 +61,10 @@ function defaultUsername(session: Session, typed?: string) {
   return String(name).trim().slice(0, 40)
 }
 
-export async function createProfile(session: Session, language: string, typedUsername?: string): Promise<User> {
+export async function createProfile(session: Session, language: string, typedUsername?: string, role: 'learner' | 'teacher' = 'learner'): Promise<User> {
   const { data, error } = await supabase
     .from('users')
-    .insert({ id: session.user.id, email: session.user.email, username: defaultUsername(session, typedUsername), language })
+    .insert({ id: session.user.id, email: session.user.email, username: defaultUsername(session, typedUsername), language, role })
     .select('*')
     .single()
   if (error) throw error

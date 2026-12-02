@@ -6,6 +6,7 @@ import Signup from './components/Signup'
 import Login from './components/Login'
 import ResetPassword from './components/ResetPassword'
 import Dashboard from './components/Dashboard'
+import TeacherDashboard from './components/TeacherDashboard'
 import Settings from './components/Settings'
 import { supabase } from './lib/supabase'
 import { type User, loadProfile, createProfile, takePending } from './lib/profile'
@@ -20,11 +21,15 @@ function readLinkError() {
 }
 const LINK_ERROR = readLinkError()
 
-type Screen = 'loading' | 'landing' | 'chat' | 'signup' | 'login' | 'reset-password' | 'dashboard' | 'settings'
+type Screen = 'loading' | 'landing' | 'chat' | 'signup' | 'login' | 'reset-password' | 'dashboard' | 'teacher' | 'settings'
+
+// Teachers get the teacher dashboard; learners and students get the learning dashboard.
+const homeFor = (u: User): Screen => (u.role === 'teacher' ? 'teacher' : 'dashboard')
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>(LINK_ERROR ? 'login' : 'loading')
   const [language, setLanguage] = useState('')
+  const [signupRole, setSignupRole] = useState<'learner' | 'teacher'>('learner')
   const [session, setSession] = useState<Session | null>(null)
   const [user, setUser] = useState<User | null>(null)
   const [authError, setAuthError] = useState(LINK_ERROR)
@@ -66,7 +71,7 @@ export default function App() {
       if (!profile) {
         const pending = takePending()
         if (pending?.language) {
-          profile = await createProfile(newSession, pending.language, pending.username)
+          profile = await createProfile(newSession, pending.language, pending.username, pending.role ?? 'learner')
         } else {
           // Signed in (e.g. with Google) but never chose a path: let EduBot pick one first.
           setUser(null)
@@ -75,7 +80,8 @@ export default function App() {
         }
       }
       setUser(profile)
-      setScreen(s => (s === 'settings' ? s : 'dashboard'))
+      const home = homeFor(profile)
+      setScreen(s => (s === 'settings' ? s : home))
     } catch (e) {
       console.error('Could not load profile:', e)
       setAuthError('[ ERROR ] Could not load your profile. Please try again.')
@@ -137,16 +143,23 @@ export default function App() {
           &gt;&gt; LOADING CODEPATH...
         </div>
       )}
-      {screen === 'landing' && <Landing onStart={() => setScreen('chat')} onLogin={() => setScreen('login')} />}
+      {screen === 'landing' && (
+        <Landing
+          onStart={() => { setSignupRole('learner'); setScreen('chat') }}
+          onLogin={() => setScreen('login')}
+          onTeacher={() => { setSignupRole('teacher'); setLanguage('javascript'); setScreen('signup') }}
+        />
+      )}
       {screen === 'chat' && <ChatBot onBack={() => setScreen(user ? 'settings' : 'landing')} onComplete={handleChatComplete} />}
-      {screen === 'signup' && <Signup language={language} onLogin={() => setScreen('login')} />}
+      {screen === 'signup' && <Signup language={language} role={signupRole} onLogin={() => setScreen('login')} />}
       {screen === 'login' && <Login initialError={authError} onBack={() => { setAuthError(''); setScreen('landing') }} />}
       {screen === 'reset-password' && <ResetPassword onDone={handlePasswordUpdated} />}
       {screen === 'dashboard' && user && <Dashboard user={user} onSettings={() => setScreen('settings')} onUserUpdate={handleUserUpdate} />}
+      {screen === 'teacher' && user && <TeacherDashboard user={user} onSettings={() => setScreen('settings')} />}
       {screen === 'settings' && user && (
         <Settings
           user={user}
-          onBack={() => setScreen('dashboard')}
+          onBack={() => setScreen(homeFor(user))}
           onRetakeQuiz={() => setScreen('chat')}
           onDeleteAccount={handleDeleteAccount}
           onUserUpdate={handleUserUpdate}

@@ -85,11 +85,12 @@ export default function Settings({ user, onBack, onRetakeQuiz, onDeleteAccount, 
 
   const t = theme
 
+  // Teachers have no learning path; a student's path and account are managed by their teacher.
   const sections = [
     { id: 'profile', label: '[ PROFILE ]' },
-    { id: 'path', label: '[ MY PATH ]' },
+    ...(user.role === 'teacher' || user.role === 'student' ? [] : [{ id: 'path', label: '[ MY PATH ]' }]),
     { id: 'appearance', label: '[ APPEARANCE ]' },
-    { id: 'danger', label: '[ DANGER ZONE ]' },
+    ...(user.role === 'student' ? [] : [{ id: 'danger', label: '[ DANGER ZONE ]' }]),
   ]
 
   return (
