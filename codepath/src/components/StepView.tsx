@@ -11,7 +11,7 @@ type Props = {
   // Indexes of the levels in this step the learner has completed (saved progress).
   completedLevels: number[]
   onLevelComplete: (levelIndex: number) => void
-  onEvent: (levelIndex: number, e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained'; correct?: boolean; detail?: Record<string, unknown> }) => void
+  onEvent: (levelIndex: number, e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run'; correct?: boolean; detail?: Record<string, unknown> }) => void
   onBack: () => void
 }
 

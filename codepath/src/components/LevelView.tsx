@@ -3,6 +3,8 @@ import { useTheme } from '../lib/ThemeContext'
 import Editor from '@monaco-editor/react'
 import type { Level } from '../data/languages'
 import { parseJson, clip } from '../lib/ai'
+import RunPanel from './RunPanel'
+import type { RunResult } from '../lib/runner'
 
 type Props = {
   level: Level
@@ -13,7 +15,7 @@ type Props = {
   // Topics the learner has already gone through, oldest first.
   covered: string[]
   // Reports learning attempts (quiz answers, reviews, hints) for progress tracking.
-  onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained'; correct?: boolean; detail?: Record<string, unknown> }) => void
+  onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run'; correct?: boolean; detail?: Record<string, unknown> }) => void
   onBack: () => void
   onComplete: () => void
 }
@@ -70,6 +72,8 @@ export default function LevelView({ level, levelIndex, totalLevels, stepName, la
   const [errorExplanation, setErrorExplanation] = useState<ErrorExplanation | null>(null)
   const [explaining, setExplaining] = useState(false)
   const [assistError, setAssistError] = useState('')
+  // The latest run, and the exact code it ran, so the review can see real output.
+  const [lastRun, setLastRun] = useState<{ result: RunResult; code: string } | null>(null)
   const [dots, setDots] = useState('')
 
   // v2: lessons now depend on the challenge and on what was covered before.
@@ -148,6 +152,14 @@ The correct field is the index (0-3) of the right answer.`, 400)
     }
   }
 
+  // What actually happened when this exact code was run, for the AI review.
+  function runSummary() {
+    if (!lastRun || lastRun.code !== code) return 'The code was not run before submitting.\n'
+    const r = lastRun.result
+    const out = r.lines.map(l => l.text).join('\n') || '(no output)'
+    return `When run in the browser, it printed:\n\`\`\`\n${clip(out, 1500)}\n\`\`\`\n${r.error ? `It stopped with this error: ${r.error.message}\n` : 'It ran without errors.\n'}`
+  }
+
   async function reviewCode() {
     setPhase('reviewing')
     try {
@@ -159,7 +171,7 @@ Student's code:
 \`\`\`
 ${clip(code, MAX_CODE_CHARS)}
 \`\`\`
-
+${runSummary()}
 Respond ONLY with this JSON (no markdown, no backticks):
 {
   "passed": true or false,
@@ -218,8 +230,9 @@ Respond ONLY with this JSON (no markdown, no backticks):
   }
 
   // Error explainer: turns an error message into plain language for a beginner.
-  async function explainError() {
-    if (explaining || !errorText.trim()) return
+  async function explainError(text?: string) {
+    const message = (text ?? errorText).trim()
+    if (explaining || !message) return
     setExplaining(true)
     setAssistError('')
     setErrorExplanation(null)
@@ -234,7 +247,7 @@ ${clip(code, MAX_CODE_CHARS)}
 \`\`\`
 They got this error message:
 \`\`\`
-${clip(errorText.trim(), MAX_ERROR_CHARS)}
+${clip(message, MAX_ERROR_CHARS)}
 \`\`\`
 
 Explain it for a complete beginner, avoiding jargon.
@@ -369,6 +382,21 @@ Respond ONLY with this JSON (no markdown, no backticks):
                 }}
               />
             </div>
+            <RunPanel
+              code={code}
+              editorLang={editorLang}
+              languageName={language}
+              t={t}
+              onResult={(result, ranCode) => {
+                setLastRun({ result, code: ranCode })
+                onEvent?.({ kind: 'run', correct: !result.error, detail: { language: editorLang, timedOut: result.timedOut } })
+              }}
+              onExplainError={text => {
+                setShowErrorPanel(true)
+                setErrorText(text)
+                explainError(text)
+              }}
+            />
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
               <button
                 onClick={reviewCode}
@@ -421,7 +449,7 @@ Respond ONLY with this JSON (no markdown, no backticks):
                   style={{ width: '100%', boxSizing: 'border-box', background: t.bgSecondary, border: `1px solid ${t.border}`, color: t.primary, padding: '12px', fontFamily: t.font, fontSize: '12px', resize: 'vertical', outline: 'none' }}
                 />
                 <button
-                  onClick={explainError}
+                  onClick={() => explainError()}
                   disabled={explaining || !errorText.trim()}
                   style={{ marginTop: '8px', background: 'transparent', border: `1px solid ${t.primary}`, color: t.primary, padding: '10px 20px', fontFamily: t.font, fontSize: '12px', letterSpacing: '2px', cursor: 'pointer', opacity: explaining || !errorText.trim() ? 0.5 : 1 }}
                 >
