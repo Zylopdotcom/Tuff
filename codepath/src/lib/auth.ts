@@ -18,6 +18,8 @@ export function friendlyAuthError(message: string) {
   if (/email not confirmed/i.test(message)) return '[ ERROR ] Please confirm your email first; check your inbox for the link.'
   if (/already registered|already been registered/i.test(message)) return '[ ERROR ] An account with this email already exists. Log in instead.'
   if (/password should be at least/i.test(message)) return `[ ERROR ] ${message}`
+  // Supabase's built-in email sender only allows a few emails per hour for the whole project.
+  if (/email rate limit/i.test(message)) return '[ ERROR ] Too many sign-up or reset emails were sent recently. Please try again in about an hour.'
   if (/rate limit|too many/i.test(message)) return '[ ERROR ] Too many attempts. Please wait a minute and try again.'
   return `[ ERROR ] ${message}`
 }
