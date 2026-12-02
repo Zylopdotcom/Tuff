@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useTheme } from '../lib/ThemeContext'
 import type { Step } from '../data/languages'
 import LevelView from './LevelView'
+import type { LevelResult } from '../lib/xp'
 
 type Props = {
   step: Step
@@ -10,7 +11,7 @@ type Props = {
   earlierSteps: string[]
   // Indexes of the levels in this step the learner has completed (saved progress).
   completedLevels: number[]
-  onLevelComplete: (levelIndex: number) => void
+  onLevelComplete: (levelIndex: number, result: LevelResult) => void
   onEvent: (levelIndex: number, e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run' | 'tutor'; correct?: boolean; detail?: Record<string, unknown> }) => void
   onBack: () => void
 }
@@ -30,8 +31,8 @@ export default function StepView({ step, stepIndex, language, earlierSteps, comp
         covered={[...earlierSteps.map(name => `${name} (earlier step)`), ...step.levels.slice(0, activeLevel).map(l => l.title)]}
         onEvent={e => onEvent(activeLevel, e)}
         onBack={() => setActiveLevel(null)}
-        onComplete={() => {
-          onLevelComplete(activeLevel)
+        onComplete={result => {
+          onLevelComplete(activeLevel, result)
           setActiveLevel(null)
         }}
       />

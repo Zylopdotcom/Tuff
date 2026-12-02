@@ -13,6 +13,7 @@ export type User = {
   login_dates?: string[]
   badges?: string[]
   completed_levels?: string[]
+  xp?: number
 }
 
 // Signup can leave the page (Google sign-in, or confirming the email), so the chosen

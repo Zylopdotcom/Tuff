@@ -7,6 +7,7 @@ import { supabase } from '../lib/supabase'
 import { BADGES, badgeById, streakBadges, interviewBadges } from '../lib/badges'
 import { levelKey, pathProgress, logEvent } from '../lib/progress'
 import type { User } from '../lib/profile'
+import { XP, levelInfo, levelXp, interviewXp, type LevelResult } from '../lib/xp'
 
 
 type Props = {
@@ -41,7 +42,27 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
   const [badges, setBadges] = useState<string[]>(user.badges || [])
   // Mirrors `badges` so awards made in quick succession never see a stale list.
   const badgesRef = useRef<string[]>(user.badges || [])
-  const [toasts, setToasts] = useState<string[]>([])
+  type Toast = { kind: 'badge'; id: string } | { kind: 'xp'; amount: number; reason: string } | { kind: 'levelup'; level: number; title: string }
+  const [toasts, setToasts] = useState<Toast[]>([])
+
+  const [xp, setXp] = useState<number>(user.xp || 0)
+  // Mirrors `xp` so several awards in a row add up correctly.
+  const xpRef = useRef<number>(user.xp || 0)
+  const level = levelInfo(xp)
+
+  // Adds XP, saves it, and shows a +XP pop-up (and a level-up pop-up when a new level is reached).
+  async function awardXp(amount: number, reason: string) {
+    if (amount <= 0) return
+    const before = levelInfo(xpRef.current).level
+    const next = xpRef.current + amount
+    xpRef.current = next
+    setXp(next)
+    const after = levelInfo(next)
+    setToasts(prev => [...prev, { kind: 'xp', amount, reason }, ...(after.level > before ? [{ kind: 'levelup' as const, level: after.level, title: after.title }] : [])])
+    onUserUpdate({ xp: next })
+    const { error } = await supabase.from('users').update({ xp: next }).eq('id', user.id)
+    if (error) console.error('Failed to save XP:', error.message)
+  }
 
   // Awards any badges not earned yet, saves them, and queues an unlock pop-up for each.
   async function award(ids: string[]) {
@@ -50,8 +71,9 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
     const next = [...badgesRef.current, ...fresh]
     badgesRef.current = next
     setBadges(next)
-    setToasts(prev => [...prev, ...fresh])
+    setToasts(prev => [...prev, ...fresh.map(id => ({ kind: 'badge' as const, id }))])
     onUserUpdate({ badges: next })
+    awardXp(XP.badge * fresh.length, fresh.length === 1 ? 'Badge earned' : `${fresh.length} badges earned`)
     const { error } = await supabase.from('users').update({ badges: next }).eq('id', user.id)
     if (error) console.error('Failed to save badges:', error.message)
   }
@@ -61,7 +83,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
   const progress = pathProgress(lang, completed)
 
   // Saves a completed level and awards the level badges.
-  async function markComplete(stepIndex: number, levelIndex: number) {
+  async function markComplete(stepIndex: number, levelIndex: number, result: LevelResult) {
     const step = lang.steps[stepIndex]
     const key = levelKey(lang.id, stepIndex, step.levels[levelIndex].id)
     if (!completedRef.current.includes(key)) {
@@ -69,6 +91,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
       completedRef.current = next
       setCompleted(next)
       onUserUpdate({ completed_levels: next })
+      awardXp(levelXp(result), 'Level complete')
       const { error } = await supabase.from('users').update({ completed_levels: next }).eq('id', user.id)
       if (error) console.error('Failed to save progress:', error.message)
     }
@@ -79,7 +102,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
   // Show each unlock pop-up for a few seconds, one at a time.
   useEffect(() => {
     if (toasts.length === 0) return
-    const timer = setTimeout(() => setToasts(prev => prev.slice(1)), 3500)
+    const timer = setTimeout(() => setToasts(prev => prev.slice(1)), toasts[0].kind === 'xp' ? 1600 : 3500)
     return () => clearTimeout(timer)
   }, [toasts])
 
@@ -102,6 +125,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
     await supabase.from('users').update({ streak: newStreak, last_login: today, login_dates: newDates }).eq('id', user.id)
     setStreak(newStreak)
     setLoginDates(newDates)
+    awardXp(XP.dailyLogin, 'Daily login')
     award(streakBadges(newStreak))
   }
 
@@ -159,6 +183,15 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
             <div style={{ color: t.primary, fontSize: '20px', letterSpacing: '2px' }}>Welcome back, {user.username.toUpperCase()}<span className="cp-cursor" /></div>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
+            <div onClick={() => setActiveNav('stats')} title={`${xp} XP in total`} style={{ cursor: 'pointer', minWidth: '130px' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', gap: '8px', color: t.primary, fontSize: '10px', letterSpacing: '1px', marginBottom: '4px' }}>
+                <span>LVL {level.level} · {level.title.toUpperCase()}</span>
+              </div>
+              <div style={{ background: t.bgTertiary, height: '4px', border: `1px solid ${t.border}` }}>
+                <div style={{ height: '100%', width: `${level.percent}%`, background: t.primary, transition: 'width 0.6s' }} />
+              </div>
+              <div style={{ color: t.secondary, fontSize: '9px', marginTop: '3px' }}>{level.into}/{level.needed} XP to level {level.level + 1}</div>
+            </div>
             {badges.length > 0 && (
               <div onClick={() => setActiveNav('stats')} title="Your badges" style={{ display: 'flex', alignItems: 'center', gap: '6px', cursor: 'pointer' }}>
                 {badges.slice(-4).reverse().map(id => {
@@ -310,7 +343,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
       language={lang.firstLanguage}
       earlierSteps={lang.steps.slice(0, activeStep).map(st => st.name)}
       completedLevels={lang.steps[activeStep].levels.flatMap((l, i) => completed.includes(levelKey(lang.id, activeStep, l.id)) ? [i] : [])}
-      onLevelComplete={i => { markComplete(activeStep, i) }}
+      onLevelComplete={(i, result) => { markComplete(activeStep, i, result) }}
       onEvent={(i, e) => { logEvent(user.id, lang.id, { ...e, stepIndex: activeStep, levelId: lang.steps[activeStep].levels[i].id }) }}
       onBack={() => setActiveStep(null)}
     />
@@ -355,11 +388,12 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
           <div>
             <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '3px', marginBottom: '8px' }}>&gt;&gt; STATISTICS</div>
             <div style={{ color: t.primary, fontSize: '24px', letterSpacing: '2px', marginBottom: '32px' }}>Your Progress</div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '16px', marginBottom: '32px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '16px', marginBottom: '32px' }}>
               {[
                 { label: 'TOTAL STEPS', value: String(lang.steps.length).padStart(2, '0'), desc: 'in your path' },
                 { label: 'COMPLETED', value: String(progress.completedSteps).padStart(2, '0'), desc: `steps done · ${progress.doneLevels}/${progress.totalLevels} levels` },
                 { label: 'CURRENT STREAK', value: `${streak}🔥`, desc: 'days in a row' },
+                { label: 'EXPERIENCE', value: `${xp}`, desc: `XP · level ${level.level} ${level.title}` },
               ].map(s => (
                 <div className="stat-card" key={s.label} style={{ textAlign: 'center' }}>
                   <div style={{ color: t.secondary, fontSize: '9px', letterSpacing: '2px', marginBottom: '8px' }}>{s.label}</div>
@@ -418,6 +452,7 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
 
         {/* INTERVIEW VIEW */}
         {activeNav === 'interview' && <Interview path={lang} onFinish={(pct, level) => {
+          awardXp(interviewXp(pct), 'Mock interview')
           award(interviewBadges(pct))
           logEvent(user.id, lang.id, { kind: 'interview', detail: { score: pct, level } })
         }} />}
@@ -455,9 +490,27 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
       </div>
 
       {toasts.length > 0 && (() => {
-        const b = badgeById(toasts[0])
+        const toast = toasts[0]
+        // Top-right, so it never covers the Ask EduBot button in the bottom-right corner.
+        const box = { position: 'fixed' as const, right: '24px', top: '96px', zIndex: 50, display: 'flex', alignItems: 'center', gap: '14px', background: t.bgSecondary, border: `1px solid ${t.primary}`, padding: '14px 20px', boxShadow: `0 0 24px ${t.primary}33`, animation: 'fadeIn 0.3s ease' }
+        if (toast.kind === 'xp') return (
+          <div key={`xp-${toasts.length}-${toast.amount}`} role="status" style={{ ...box, padding: '10px 18px' }}>
+            <div style={{ color: '#00ff88', fontSize: '20px', letterSpacing: '1px' }}>+{toast.amount} XP</div>
+            <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '1px' }}>{toast.reason}</div>
+          </div>
+        )
+        if (toast.kind === 'levelup') return (
+          <div key={`lvl-${toast.level}`} role="status" style={box}>
+            <div style={{ fontSize: '30px' }}>⭐</div>
+            <div>
+              <div style={{ color: t.secondary, fontSize: '9px', letterSpacing: '3px', marginBottom: '4px' }}>LEVEL UP</div>
+              <div style={{ color: t.primary, fontSize: '14px', letterSpacing: '1px' }}>Level {toast.level} · {toast.title}</div>
+            </div>
+          </div>
+        )
+        const b = badgeById(toast.id)
         return b && (
-          <div key={toasts[0]} role="status" style={{ position: 'fixed', right: '24px', bottom: '24px', zIndex: 50, display: 'flex', alignItems: 'center', gap: '14px', background: t.bgSecondary, border: `1px solid ${t.primary}`, padding: '14px 20px', boxShadow: `0 0 24px ${t.primary}33`, animation: 'fadeIn 0.3s ease' }}>
+          <div key={toast.id} role="status" style={box}>
             <div style={{ fontSize: '30px' }}>{b.icon}</div>
             <div>
               <div style={{ color: t.secondary, fontSize: '9px', letterSpacing: '3px', marginBottom: '4px' }}>BADGE UNLOCKED</div>

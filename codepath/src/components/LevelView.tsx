@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTheme } from '../lib/ThemeContext'
 import Editor from '@monaco-editor/react'
 import type { Level } from '../data/languages'
@@ -6,6 +6,7 @@ import { parseJson, clip } from '../lib/ai'
 import RunPanel from './RunPanel'
 import TutorChat from './TutorChat'
 import type { RunResult } from '../lib/runner'
+import type { LevelResult } from '../lib/xp'
 
 type Props = {
   level: Level
@@ -18,7 +19,7 @@ type Props = {
   // Reports learning attempts (quiz answers, reviews, hints) for progress tracking.
   onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run' | 'tutor'; correct?: boolean; detail?: Record<string, unknown> }) => void
   onBack: () => void
-  onComplete: () => void
+  onComplete: (result: LevelResult) => void
 }
 
 type Phase = 'loading' | 'learn' | 'quiz' | 'code' | 'reviewing' | 'passed' | 'failed'
@@ -75,6 +76,8 @@ export default function LevelView({ level, levelIndex, totalLevels, stepName, la
   const [assistError, setAssistError] = useState('')
   // The latest run, and the exact code it ran, so the review can see real output.
   const [lastRun, setLastRun] = useState<{ result: RunResult; code: string } | null>(null)
+  // Whether the first quiz answer was right (null until answered); earns bonus XP.
+  const quizFirstTry = useRef<boolean | null>(null)
   const [dots, setDots] = useState('')
 
   // v2: lessons now depend on the challenge and on what was covered before.
@@ -341,6 +344,7 @@ Respond ONLY with this JSON (no markdown, no backticks):
                 onClick={() => {
                   if (selectedAnswer !== null) return
                   setSelectedAnswer(i)
+                  if (quizFirstTry.current === null) quizFirstTry.current = i === quiz.correct
                   onEvent?.({ kind: 'quiz', correct: i === quiz.correct, detail: { answer: i } })
                   if (i === quiz.correct) setTimeout(() => setPhase('code'), 1200)
                 }}
@@ -489,7 +493,7 @@ Respond ONLY with this JSON (no markdown, no backticks):
               <div style={{ color: '#00ff88', fontSize: '12px', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{feedback}</div>
             </div>
             <button
-              onClick={onComplete}
+              onClick={() => onComplete({ quizFirstTry: quizFirstTry.current === true, hintsUsed: hints.length })}
               style={{ background: '#00ff8820', border: '1px solid #00ff88', color: '#00ff88', padding: '14px 32px', fontFamily: t.font, fontSize: '13px', letterSpacing: '3px', cursor: 'pointer' }}
             >
               {levelIndex + 1 < totalLevels ? '[ NEXT LEVEL ] →' : '[ STEP COMPLETE ] 🎉'}
