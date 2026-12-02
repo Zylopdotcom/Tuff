@@ -4,6 +4,7 @@ import Editor from '@monaco-editor/react'
 import type { Level } from '../data/languages'
 import { parseJson, clip } from '../lib/ai'
 import RunPanel from './RunPanel'
+import TutorChat from './TutorChat'
 import type { RunResult } from '../lib/runner'
 
 type Props = {
@@ -15,7 +16,7 @@ type Props = {
   // Topics the learner has already gone through, oldest first.
   covered: string[]
   // Reports learning attempts (quiz answers, reviews, hints) for progress tracking.
-  onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run'; correct?: boolean; detail?: Record<string, unknown> }) => void
+  onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run' | 'tutor'; correct?: boolean; detail?: Record<string, unknown> }) => void
   onBack: () => void
   onComplete: () => void
 }
@@ -513,6 +514,19 @@ Respond ONLY with this JSON (no markdown, no backticks):
         )}
 
       </div>
+
+      {phase !== 'loading' && (
+        <TutorChat
+          t={t}
+          language={language}
+          stepName={stepName}
+          levelTitle={level.title}
+          challenge={level.challenge}
+          learnerContext={learnerContext}
+          code={code}
+          onAsked={() => onEvent?.({ kind: 'tutor' })}
+        />
+      )}
     </div>
   )
 }
