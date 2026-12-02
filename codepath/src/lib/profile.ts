@@ -13,6 +13,8 @@ export type User = {
   login_dates?: string[]
   badges?: string[]
   completed_levels?: string[]
+  xp?: number
+  certificates?: Record<string, string> // certificate key -> ISO date earned
 }
 
 // Signup can leave the page (Google sign-in, or confirming the email), so the chosen

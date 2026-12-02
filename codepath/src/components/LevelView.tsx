@@ -1,8 +1,12 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useTheme } from '../lib/ThemeContext'
 import Editor from '@monaco-editor/react'
 import type { Level } from '../data/languages'
 import { parseJson, clip } from '../lib/ai'
+import RunPanel from './RunPanel'
+import TutorChat from './TutorChat'
+import type { RunResult } from '../lib/runner'
+import type { LevelResult } from '../lib/xp'
 
 type Props = {
   level: Level
@@ -13,9 +17,9 @@ type Props = {
   // Topics the learner has already gone through, oldest first.
   covered: string[]
   // Reports learning attempts (quiz answers, reviews, hints) for progress tracking.
-  onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained'; correct?: boolean; detail?: Record<string, unknown> }) => void
+  onEvent?: (e: { kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'run' | 'tutor'; correct?: boolean; detail?: Record<string, unknown> }) => void
   onBack: () => void
-  onComplete: () => void
+  onComplete: (result: LevelResult) => void
 }
 
 type Phase = 'loading' | 'learn' | 'quiz' | 'code' | 'reviewing' | 'passed' | 'failed'
@@ -70,6 +74,10 @@ export default function LevelView({ level, levelIndex, totalLevels, stepName, la
   const [errorExplanation, setErrorExplanation] = useState<ErrorExplanation | null>(null)
   const [explaining, setExplaining] = useState(false)
   const [assistError, setAssistError] = useState('')
+  // The latest run, and the exact code it ran, so the review can see real output.
+  const [lastRun, setLastRun] = useState<{ result: RunResult; code: string } | null>(null)
+  // Whether the first quiz answer was right (null until answered); earns bonus XP.
+  const quizFirstTry = useRef<boolean | null>(null)
   const [dots, setDots] = useState('')
 
   // v2: lessons now depend on the challenge and on what was covered before.
@@ -148,6 +156,14 @@ The correct field is the index (0-3) of the right answer.`, 400)
     }
   }
 
+  // What actually happened when this exact code was run, for the AI review.
+  function runSummary() {
+    if (!lastRun || lastRun.code !== code) return 'The code was not run before submitting.\n'
+    const r = lastRun.result
+    const out = r.lines.map(l => l.text).join('\n') || '(no output)'
+    return `When run in the browser, it printed:\n\`\`\`\n${clip(out, 1500)}\n\`\`\`\n${r.error ? `It stopped with this error: ${r.error.message}\n` : 'It ran without errors.\n'}`
+  }
+
   async function reviewCode() {
     setPhase('reviewing')
     try {
@@ -159,7 +175,7 @@ Student's code:
 \`\`\`
 ${clip(code, MAX_CODE_CHARS)}
 \`\`\`
-
+${runSummary()}
 Respond ONLY with this JSON (no markdown, no backticks):
 {
   "passed": true or false,
@@ -218,8 +234,9 @@ Respond ONLY with this JSON (no markdown, no backticks):
   }
 
   // Error explainer: turns an error message into plain language for a beginner.
-  async function explainError() {
-    if (explaining || !errorText.trim()) return
+  async function explainError(text?: string) {
+    const message = (text ?? errorText).trim()
+    if (explaining || !message) return
     setExplaining(true)
     setAssistError('')
     setErrorExplanation(null)
@@ -234,7 +251,7 @@ ${clip(code, MAX_CODE_CHARS)}
 \`\`\`
 They got this error message:
 \`\`\`
-${clip(errorText.trim(), MAX_ERROR_CHARS)}
+${clip(message, MAX_ERROR_CHARS)}
 \`\`\`
 
 Explain it for a complete beginner, avoiding jargon.
@@ -327,6 +344,7 @@ Respond ONLY with this JSON (no markdown, no backticks):
                 onClick={() => {
                   if (selectedAnswer !== null) return
                   setSelectedAnswer(i)
+                  if (quizFirstTry.current === null) quizFirstTry.current = i === quiz.correct
                   onEvent?.({ kind: 'quiz', correct: i === quiz.correct, detail: { answer: i } })
                   if (i === quiz.correct) setTimeout(() => setPhase('code'), 1200)
                 }}
@@ -369,6 +387,21 @@ Respond ONLY with this JSON (no markdown, no backticks):
                 }}
               />
             </div>
+            <RunPanel
+              code={code}
+              editorLang={editorLang}
+              languageName={language}
+              t={t}
+              onResult={(result, ranCode) => {
+                setLastRun({ result, code: ranCode })
+                onEvent?.({ kind: 'run', correct: !result.error, detail: { language: editorLang, timedOut: result.timedOut } })
+              }}
+              onExplainError={text => {
+                setShowErrorPanel(true)
+                setErrorText(text)
+                explainError(text)
+              }}
+            />
             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
               <button
                 onClick={reviewCode}
@@ -421,7 +454,7 @@ Respond ONLY with this JSON (no markdown, no backticks):
                   style={{ width: '100%', boxSizing: 'border-box', background: t.bgSecondary, border: `1px solid ${t.border}`, color: t.primary, padding: '12px', fontFamily: t.font, fontSize: '12px', resize: 'vertical', outline: 'none' }}
                 />
                 <button
-                  onClick={explainError}
+                  onClick={() => explainError()}
                   disabled={explaining || !errorText.trim()}
                   style={{ marginTop: '8px', background: 'transparent', border: `1px solid ${t.primary}`, color: t.primary, padding: '10px 20px', fontFamily: t.font, fontSize: '12px', letterSpacing: '2px', cursor: 'pointer', opacity: explaining || !errorText.trim() ? 0.5 : 1 }}
                 >
@@ -460,7 +493,7 @@ Respond ONLY with this JSON (no markdown, no backticks):
               <div style={{ color: '#00ff88', fontSize: '12px', lineHeight: 1.8, whiteSpace: 'pre-wrap' }}>{feedback}</div>
             </div>
             <button
-              onClick={onComplete}
+              onClick={() => onComplete({ quizFirstTry: quizFirstTry.current === true, hintsUsed: hints.length })}
               style={{ background: '#00ff8820', border: '1px solid #00ff88', color: '#00ff88', padding: '14px 32px', fontFamily: t.font, fontSize: '13px', letterSpacing: '3px', cursor: 'pointer' }}
             >
               {levelIndex + 1 < totalLevels ? '[ NEXT LEVEL ] →' : '[ STEP COMPLETE ] 🎉'}
@@ -485,6 +518,19 @@ Respond ONLY with this JSON (no markdown, no backticks):
         )}
 
       </div>
+
+      {phase !== 'loading' && (
+        <TutorChat
+          t={t}
+          language={language}
+          stepName={stepName}
+          levelTitle={level.title}
+          challenge={level.challenge}
+          learnerContext={learnerContext}
+          code={code}
+          onAsked={() => onEvent?.({ kind: 'tutor' })}
+        />
+      )}
     </div>
   )
 }
