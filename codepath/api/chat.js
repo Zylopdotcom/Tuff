@@ -5,7 +5,8 @@
 // requests shaped like the ones the app sends, and caps their size and cost.
 
 const MODEL = 'claude-haiku-4-5-20251001'
-const MAX_OUTPUT_TOKENS = 1000
+// Teachers' assignment drafts (instructions, starter code and checks) are the longest replies.
+const MAX_OUTPUT_TOKENS = 1500
 // EduBot asks up to 7 questions, but people can keep discussing after the verdict.
 const MAX_MESSAGES = 50
 const MAX_MESSAGE_CHARS = 12000

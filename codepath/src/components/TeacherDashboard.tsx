@@ -9,6 +9,7 @@ import {
   studentEvents, classAdmin, levelTimings, formatMinutes, formatWhen,
 } from '../lib/classroom'
 import ClassChat from './ClassChat'
+import TeacherAssignments from './TeacherAssignments'
 
 type Props = { user: User; onSettings: () => void }
 
@@ -16,10 +17,12 @@ const PATH_OPTIONS = Object.values(languages).map(p => ({ id: p.id, label: `${p.
 
 export default function TeacherDashboard({ user, onSettings }: Props) {
   const { theme: t } = useTheme()
-  const [nav, setNav] = useState<'classes' | 'chat'>('classes')
+  const [nav, setNav] = useState<'classes' | 'assignments' | 'chat'>('classes')
   const [classes, setClasses] = useState<ClassRow[]>([])
   const [classId, setClassId] = useState<string | null>(null)
   const [students, setStudents] = useState<User[]>([])
+  // The class whose students are in `students`, so views can wait until the list is loaded.
+  const [studentsOf, setStudentsOf] = useState<string | null>(null)
   const [newClass, setNewClass] = useState('')
   const [error, setError] = useState('')
   const [info, setInfo] = useState('')
@@ -48,7 +51,11 @@ export default function TeacherDashboard({ user, onSettings }: Props) {
 
   useEffect(() => {
     if (!classId) return
-    listStudents(classId).then(setStudents).catch(() => setError('[ ERROR ] Could not load students.'))
+    let current = true
+    listStudents(classId)
+      .then(list => { if (current) { setStudents(list); setStudentsOf(classId) } })
+      .catch(() => current && setError('[ ERROR ] Could not load students.'))
+    return () => { current = false }
   }, [classId])
 
   // Switching class closes any open student view and clears the old list straight away.
@@ -110,6 +117,7 @@ export default function TeacherDashboard({ user, onSettings }: Props) {
       <div style={{ width: '72px', background: t.bgTertiary, borderRight: `1px solid ${t.border}`, display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '24px 0', gap: '8px', flexShrink: 0 }}>
         <div style={{ color: t.primary, fontSize: '20px', fontWeight: 'bold', marginBottom: '24px' }}>CP</div>
         <div className={`t-nav ${nav === 'classes' ? 'active' : ''}`} onClick={() => setNav('classes')}><span>▦</span><span className="t-label">Classes</span></div>
+        <div className={`t-nav ${nav === 'assignments' ? 'active' : ''}`} onClick={() => setNav('assignments')} title="Assignments"><span>✎</span><span className="t-label">Assignments</span></div>
         <div className={`t-nav ${nav === 'chat' ? 'active' : ''}`} onClick={() => setNav('chat')}><span>✉</span><span className="t-label">Chat</span></div>
         <div style={{ height: '16px' }} />
         <div className="t-nav" onClick={onSettings}><span style={{ fontSize: '14px' }}>⚙</span><span className="t-label">Settings</span></div>
@@ -140,6 +148,8 @@ export default function TeacherDashboard({ user, onSettings }: Props) {
         )}
 
         {nav === 'chat' && selected && <ClassChat key={selected.id} classId={selected.id} className={selected.name} userId={user.id} t={t} />}
+
+        {nav === 'assignments' && selected && <TeacherAssignments key={selected.id} classRow={selected} students={students} studentsLoaded={studentsOf === selected.id} teacherId={user.id} t={t} />}
 
         {nav === 'classes' && selected && !detail && (
           <div>
