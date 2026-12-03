@@ -32,7 +32,7 @@ export function pathProgress(path: Language, completed: string[]) {
 }
 
 export type LearningEvent = {
-  kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'interview' | 'run' | 'tutor'
+  kind: 'quiz' | 'review' | 'hint' | 'error_explained' | 'interview' | 'run' | 'tutor' | 'assignment'
   stepIndex?: number
   levelId?: number
   correct?: boolean

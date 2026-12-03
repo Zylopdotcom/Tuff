@@ -9,7 +9,8 @@ type Props = {
   t: Theme
   // Called after every run, with the code that was run, so reviews can use the real output.
   onResult: (result: RunResult, ranCode: string) => void
-  onExplainError: (errorText: string) => void
+  // Without it, errors are shown but there is no button to explain them.
+  onExplainError?: (errorText: string) => void
 }
 
 const PREVIEW_SETTLE_MS = 1200
@@ -38,7 +39,9 @@ export default function RunPanel({ code, editorLang, languageName, t, onResult, 
   if (!runnable) {
     return (
       <div style={{ color: t.secondary, fontSize: '11px', lineHeight: 1.7, marginBottom: '16px' }}>
-        &gt;&gt; {languageName} can't run inside the browser. Run it in your own tools (see the step's resources), then paste any error into <b>EXPLAIN AN ERROR</b>.
+        {onExplainError
+          ? <>&gt;&gt; {languageName} can't run inside the browser. Run it in your own tools (see the step's resources), then paste any error into <b>EXPLAIN AN ERROR</b>.</>
+          : <>&gt;&gt; {languageName} can't run inside the browser. Write your code here; EduBot checks it by reading it when you submit.</>}
       </div>
     )
   }
@@ -115,7 +118,7 @@ export default function RunPanel({ code, editorLang, languageName, t, onResult, 
               </div>
             )}
           </div>
-          {result.error && !result.timedOut && (
+          {result.error && !result.timedOut && onExplainError && (
             <div style={{ padding: '0 12px 10px' }}>
               <button
                 onClick={() => onExplainError(`${result.error!.line ? `Line ${result.error!.line}: ` : ''}${result.error!.message}`)}

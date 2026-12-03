@@ -1,6 +1,7 @@
 import StepView from './StepView'
 import Interview from './Interview'
 import ClassChat from './ClassChat'
+import StudentAssignments from './StudentAssignments'
 import { useState, useEffect, useRef } from 'react'
 import { resolvePath } from '../data/languages'
 import { resourceUrl } from '../data/resources'
@@ -11,6 +12,7 @@ import { levelKey, pathProgress, logEvent } from '../lib/progress'
 import type { User } from '../lib/profile'
 import { XP, levelInfo, levelXp, interviewXp, type LevelResult } from '../lib/xp'
 import { type Certificate, stepCertKey, pathCertKey, downloadCertificate } from '../lib/certificate'
+import { type Assignment, type Submission, myAssignments, listSubmissions, assignmentStatus } from '../lib/assignments'
 
 
 type Props = {
@@ -88,6 +90,29 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
     supabase.from('classes').select('name').eq('id', user.class_id).maybeSingle()
       .then(({ data }) => setClassName(data?.name ?? null))
   }, [user.role, user.class_id])
+
+  // Students: the assignments their teacher gave them, and their submissions.
+  const [assignments, setAssignments] = useState<Assignment[]>([])
+  const [submissions, setSubmissions] = useState<Submission[]>([])
+  useEffect(() => {
+    if (user.role !== 'student') return
+    let current = true
+    myAssignments()
+      .then(async list => {
+        const subs = await listSubmissions(list.map(a => a.id))
+        if (current) { setAssignments(list); setSubmissions(subs) }
+      })
+      .catch(err => console.error('Failed to load assignments:', err.message))
+    return () => { current = false }
+  }, [user.role, user.id])
+  const openAssignments = assignments.filter(a => assignmentStatus(a, submissions) !== 'PASSED').length
+
+  function onAssignmentSubmitted(sub: Submission, a: Assignment) {
+    const firstPass = sub.passed && !submissions.some(s => s.assignment_id === a.id && s.passed)
+    setSubmissions(prev => [...prev.filter(s => s.assignment_id !== sub.assignment_id), sub])
+    logEvent(user.id, a.path, { kind: 'assignment', correct: sub.passed, detail: { assignmentId: a.id, attempt: sub.attempts } })
+    if (firstPass) awardXp(XP.assignment, 'Assignment passed')
+  }
 
   const [completed, setCompleted] = useState<string[]>(user.completed_levels || [])
   const completedRef = useRef<string[]>(user.completed_levels || [])
@@ -205,10 +230,18 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
           { id: 'stats', icon: '▤', label: 'Stats' },
           { id: 'resources', icon: '◎', label: 'Resources' },
           { id: 'interview', icon: '◇', label: 'Mock Interview', short: 'Interview' },
-          ...(user.role === 'student' ? [{ id: 'class', icon: '✉', label: 'Class chat', short: 'Class' }] : []),
+          ...(user.role === 'student' ? [
+            { id: 'assignments', icon: '✎', label: 'Assignments', badge: openAssignments },
+            { id: 'class', icon: '✉', label: 'Class chat', short: 'Class' },
+          ] : []),
         ].map(n => (
           <div key={n.id} className={`nav-icon ${activeNav === n.id ? 'active' : ''}`} onClick={() => setActiveNav(n.id)} title={n.label}>
-            <span>{n.icon}</span>
+            <span style={{ position: 'relative' }}>
+              {n.icon}
+              {'badge' in n && !!n.badge && (
+                <span aria-label={`${n.badge} open`} style={{ position: 'absolute', top: '-6px', right: '-12px', minWidth: '15px', height: '15px', borderRadius: '8px', background: '#ff6b2b', color: '#fff', fontSize: '9px', lineHeight: '15px', textAlign: 'center', fontFamily: 'sans-serif', padding: '0 3px', boxSizing: 'border-box' }}>{n.badge}</span>
+              )}
+            </span>
             <span className="nav-label">{'short' in n ? n.short : n.label}</span>
           </div>
         ))}
@@ -260,6 +293,16 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
         {/* HOME VIEW */}
         {activeNav === 'home' && (
           <div>
+            {openAssignments > 0 && (
+              <div role="button" tabIndex={0} onClick={() => setActiveNav('assignments')} onKeyDown={e => e.key === 'Enter' && setActiveNav('assignments')}
+                style={{ display: 'flex', alignItems: 'center', gap: '14px', background: t.bgSecondary, border: '1px solid #ff6b2b88', padding: '14px 20px', marginBottom: '16px', cursor: 'pointer' }}>
+                <span style={{ fontSize: '20px' }}>✎</span>
+                <span style={{ flex: 1, color: t.primary, fontSize: '12px', letterSpacing: '1px' }}>
+                  You have {openAssignments} assignment{openAssignments === 1 ? '' : 's'} from your teacher to do.
+                </span>
+                <span style={{ color: '#ff6b2b', fontSize: '11px', letterSpacing: '2px' }}>[ OPEN ] →</span>
+              </div>
+            )}
             {/* Hero banner */}
             <div style={{ background: t.bgSecondary, border: `1px solid ${t.border}`, padding: '32px', marginBottom: '24px', position: 'relative', overflow: 'hidden' }}>
               <div style={{ position: 'absolute', top: '16px', right: '24px', fontSize: '48px', opacity: 0.3 }}>{lang.emoji}</div>
@@ -514,6 +557,11 @@ export default function Dashboard({ user, onSettings, onUserUpdate }: Props) {
               ))}
             </div>
           </div>
+        )}
+
+        {/* ASSIGNMENTS VIEW (students) */}
+        {activeNav === 'assignments' && (
+          <StudentAssignments user={user} t={t} assignments={assignments} submissions={submissions} onSubmitted={onAssignmentSubmitted} />
         )}
 
         {/* CLASS VIEW (students) */}

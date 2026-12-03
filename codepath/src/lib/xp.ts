@@ -7,6 +7,7 @@ export const XP = {
   levelMin: 20, // a completed level is always worth at least this
   badge: 25,
   dailyLogin: 5,
+  assignment: 40, // passing an assignment from the teacher
 }
 
 export const LEVEL_TITLES = ['Newbie', 'Apprentice', 'Coder', 'Builder', 'Hacker', 'Engineer', 'Architect', 'Wizard', 'Legend']
