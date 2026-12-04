@@ -147,7 +147,7 @@ export default function TeacherDashboard({ user, onSettings }: Props) {
           <div style={{ color: t.secondary, fontSize: '12px', lineHeight: 1.8 }}>&gt;&gt; Create your first class above, e.g. "Grade 10 A". Then add students to it.</div>
         )}
 
-        {nav === 'chat' && selected && <ClassChat key={selected.id} classId={selected.id} className={selected.name} userId={user.id} t={t} />}
+        {nav === 'chat' && selected && <ClassChat key={selected.id} classId={selected.id} className={selected.name} userId={user.id} t={t} canModerate />}
 
         {nav === 'assignments' && selected && <TeacherAssignments key={selected.id} classRow={selected} students={students} studentsLoaded={studentsOf === selected.id} teacherId={user.id} t={t} />}
 
