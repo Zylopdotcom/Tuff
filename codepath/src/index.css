@@ -10,3 +10,34 @@ body {
   padding: 0;
   background: #050d12;
 }
+/* Chat stickers (components/Sticker.tsx). Animations stop for people who prefer reduced motion. */
+.cps-bob, .cps-pop, .cps-wiggle, .cps-beat, .cps-shake, .cps-rise, .cps-twinkle, .cps-speed { transform-box: fill-box; transform-origin: center; }
+.cps-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: cps-flicker 0.9s ease-in-out infinite; }
+.cps-bob { animation: cps-bob 1.8s ease-in-out infinite; }
+.cps-pop { animation: cps-pop 1.6s ease-in-out infinite; }
+.cps-wiggle { animation: cps-wiggle 0.9s ease-in-out infinite; }
+.cps-beat { animation: cps-beat 1.2s ease-in-out infinite; }
+.cps-shake { animation: cps-shake 2.4s ease-in-out infinite; }
+.cps-rise { animation: cps-rise 1.8s ease-out infinite; }
+.cps-twinkle { animation: cps-twinkle 1.4s ease-in-out infinite; }
+.cps-blink { animation: cps-blink 1s steps(1) infinite; }
+.cps-dot { animation: cps-dot 1.2s ease-in-out infinite; }
+.cps-glow { animation: cps-glow 1.8s ease-in-out infinite; }
+.cps-spin { animation: cps-spin 3s linear infinite; }
+.cps-speed { animation: cps-speed 0.7s linear infinite; }
+@keyframes cps-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+@keyframes cps-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.1); } }
+@keyframes cps-wiggle { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes cps-beat { 0%, 40%, 100% { transform: scale(1); } 15% { transform: scale(1.14); } 28% { transform: scale(1.06); } }
+@keyframes cps-shake { 0%, 64%, 100% { transform: translateX(0); } 70%, 82% { transform: translateX(-4px); } 76%, 88% { transform: translateX(4px); } }
+@keyframes cps-rise { 0% { transform: translateY(6px); opacity: 0; } 35% { opacity: 0.9; } 100% { transform: translateY(-12px); opacity: 0; } }
+@keyframes cps-twinkle { 0%, 100% { transform: scale(0.6); opacity: 0.4; } 50% { transform: scale(1.1); opacity: 1; } }
+@keyframes cps-blink { 50% { opacity: 0; } }
+@keyframes cps-dot { 0%, 70%, 100% { opacity: 0.25; } 35% { opacity: 1; } }
+@keyframes cps-glow { 0%, 100% { opacity: 1; } 50% { opacity: 0.6; } }
+@keyframes cps-flicker { 0%, 100% { transform: scale(1, 1); } 33% { transform: scale(0.95, 1.07); } 66% { transform: scale(1.04, 0.95); } }
+@keyframes cps-spin { to { transform: rotate(360deg); } }
+@keyframes cps-speed { 0% { transform: translateX(6px); opacity: 0; } 40% { opacity: 1; } 100% { transform: translateX(-8px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  [class^='cps-'], [class*=' cps-'] { animation: none !important; }
+}
