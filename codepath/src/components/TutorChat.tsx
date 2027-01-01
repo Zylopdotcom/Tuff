@@ -1,5 +1,6 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react'
 import { aiErrorText, streamAI, type ChatMessage } from '../lib/ai'
+import EduBot, { Thinking } from './EduBot'
 import RichText from './RichText'
 
 export type TutorHandle = { ask: (question: string) => void }
@@ -50,12 +51,13 @@ export default function TutorChat({ ref, topic, system, hello, onAsked }: Props)
     setLoading(false)
   }
 
-  if (!open) return <button className="cp-fab" onClick={() => setOpen(true)}>? ASK EDUBOT</button>
+  if (!open) return <button className="cp-fab" onClick={() => setOpen(true)}><EduBot size={28} />ASK EDUBOT</button>
 
   return (
     <div className="cp-tutor" role="dialog" aria-label="Ask EduBot" onKeyDown={e => { if (e.key === 'Escape') setOpen(false) }}>
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '10px', padding: '10px 14px', borderBottom: '1px solid var(--border)' }}>
-        <div>
+        <EduBot size={38} mood={loading ? 'thinking' : error ? 'oops' : 'idle'} />
+        <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ color: 'var(--primary)', letterSpacing: '1.5px' }}>ASK EDUBOT</div>
           <div className="cp-muted" style={{ fontSize: '12px' }}>{topic} · English, عربي or Franco</div>
         </div>
@@ -69,7 +71,7 @@ export default function TutorChat({ ref, topic, system, hello, onAsked }: Props)
             <span className="cp-sr">{m.role === 'user' ? 'You:' : 'EduBot:'}</span><RichText text={m.content} />
           </div>
         ))}
-        {loading && <div className="cp-bubble">{partial ? <RichText text={partial} /> : <span className="cp-muted">EduBot is thinking...</span>}</div>}
+        {loading && <div className="cp-bubble live">{partial ? <RichText text={partial} /> : <Thinking />}</div>}
         {error && <div role="alert" className="cp-note bad">{error}</div>}
         <div ref={bottom} />
       </div>

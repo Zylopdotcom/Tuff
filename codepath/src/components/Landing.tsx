@@ -94,6 +94,7 @@ export default function Landing() {
         .ld-card:hover { border-color:var(--c); transform:translateY(-5px); box-shadow:0 12px 34px color-mix(in srgb, var(--c) 22%, transparent); }
         .ld-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; min-height:56px; }
         .ld-icon { display:inline-block; font-size:24px; line-height:1; }
+        [data-still] .ld-rain { display:none; }
         [data-away] :is(svg *, .ld-icon, .ld-builds div, .cp-shine::after) { animation-play-state:paused !important; }
         /* Cards and titles come in while they scroll into view. Browsers without this just show them. */
         @supports (animation-timeline: view()) {

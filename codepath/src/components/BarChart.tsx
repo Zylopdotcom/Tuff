@@ -20,7 +20,7 @@ export default function BarChart({ title, bars, unit, goal }: { title: string; b
           {bars.map((b, i) => (
             <div key={b.key} className="slot" tabIndex={0} aria-label={`${b.title}: ${b.value} ${unit}`}>
               {b.value > 0 && (b.value === most || i === bars.length - 1) && <span className="cap" style={{ bottom: `calc(${(b.value / top) * 100}% + 3px)` }}>{b.value}</span>}
-              <div className="bar" style={{ height: `${(b.value / top) * 100}%` }} />
+              <div className="bar" style={{ height: `${(b.value / top) * 100}%`, animationDelay: `${i * 60}ms` }} />
               <div className={`tip ${i > bars.length / 2 ? 'left' : ''}`} role="presentation"><b>{b.value} {unit}</b><span>{b.title}</span></div>
             </div>
           ))}

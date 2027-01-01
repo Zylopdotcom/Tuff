@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import type { ShownQuestion } from '../lib/lessons'
+import Burst from './Burst'
 
 type Props = { shown: ShownQuestion; label: string; nextLabel: string; onAnswer: (correct: boolean) => void; onNext: () => void }
 
@@ -39,6 +40,7 @@ export default function QuestionCard({ shown, label, nextLabel, onAnswer, onNext
           <button key={i} className={`cp-option ${state}`} disabled={answered} onClick={() => choose(i)}>
             <span className="mark">{state === 'right' ? '✓' : state === 'wrong' ? '✗' : String.fromCharCode(65 + i)}</span>
             <span style={{ whiteSpace: 'pre-wrap' }}>{option}</span>
+            {state === 'right' && right && <Burst />}
           </button>
         )
       })}

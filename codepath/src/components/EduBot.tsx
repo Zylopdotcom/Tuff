@@ -26,3 +26,15 @@ export default function EduBot({ size = 48, mood = 'idle' }: { size?: number; mo
     </svg>
   )
 }
+
+export const Loading = () => <div className="cp-late" role="status"><Thinking>Loading</Thinking></div>
+export const Splash = () => <div className="cp-splash"><Thinking>LOADING CODEPATH</Thinking></div>
+
+// Shown while EduBot works on an answer.
+export function Thinking({ children = 'EduBot is thinking' }: { children?: string }) {
+  return (
+    <span className="cp-thinking"><EduBot size={30} mood="thinking" />
+      <span>{children}{[0, 1, 2].map(i => <i key={i} className="cps-dot" style={{ animationDelay: `${i * 0.2}s` }}>.</i>)}</span>
+    </span>
+  )
+}

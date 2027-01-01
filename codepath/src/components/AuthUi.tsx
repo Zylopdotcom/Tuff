@@ -1,16 +1,23 @@
 import { useEffect, useState, type InputHTMLAttributes, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
 import { authFont, secondaryButton } from '../lib/auth'
+import EduBot from './EduBot'
 
-// Shared look and pieces for the signup, login and password reset screens.
+// Shared look and pieces for the signup, login and password reset screens. EduBot watches from the
+// top, and closes its eyes while someone types a password (.cp-auth in index.css).
 
 export function AuthShell({ kicker, title, subtitle, children }: { kicker: string; title: string; subtitle?: ReactNode; children: ReactNode }) {
   return (
-    <main style={{ background: '#050d12', minHeight: '100vh', fontFamily: authFont, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 0' }}>
+    <main className="cp-auth cp-glow" style={{ background: '#050d12', minHeight: '100vh', fontFamily: authFont, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '32px 0' }}>
       <div style={{ width: '100%', maxWidth: '480px', padding: '0 24px' }}>
         <div style={{ marginBottom: '28px' }}>
-          <div style={{ color: '#7cc4ff', fontSize: '13px', letterSpacing: '3px', marginBottom: '12px' }}>&gt;&gt; {kicker}</div>
-          <h1 style={{ color: '#00fff7', fontSize: '28px', letterSpacing: '3px', fontWeight: 'normal', margin: 0 }}>{title}<span className="cp-cursor" style={{ background: '#00fff7' }} /></h1>
+          <div style={{ display: 'flex', flexWrap: 'wrap-reverse', justifyContent: 'space-between', alignItems: 'center', gap: '12px', color: '#00fff7' }}>
+            <div>
+              <div style={{ color: '#7cc4ff', fontSize: '13px', letterSpacing: '3px', marginBottom: '12px' }}>&gt;&gt; {kicker}</div>
+              <h1 style={{ fontSize: '28px', letterSpacing: '3px', fontWeight: 'normal', margin: 0 }}>{title}<span className="cp-cursor" style={{ background: '#00fff7' }} /></h1>
+            </div>
+            <EduBot size={92} />
+          </div>
           {subtitle && <div style={{ color: '#9fd0f5', fontSize: '14px', marginTop: '8px', lineHeight: 1.7 }}>{subtitle}</div>}
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>{children}</div>

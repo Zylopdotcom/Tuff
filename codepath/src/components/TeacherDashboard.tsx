@@ -1,8 +1,9 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { type ClassRow, createClass, listClasses, listStudents } from '../lib/classroom'
 import { type Assignment, type Submission, listAssignments, listSubmissions } from '../lib/assignments'
 import { classStats, flagsFor } from '../lib/insights'
 import type { User } from '../lib/profile'
+import { fetchEarly, lazyPage } from '../lib/lazyPage'
 import { linkTo, navigate } from '../lib/router'
 import { store, stored } from '../lib/storage'
 import { useUnread } from '../lib/unread'
@@ -11,11 +12,13 @@ import type { BuilderRequest } from './AssignmentBuilder'
 import AppShell, { type NavItem } from './AppShell'
 import Avatar from './Avatar'
 import ClassPage from './ClassPage'
+import { Loading } from './EduBot'
 
-const TeacherAssignments = lazy(() => import('./TeacherAssignments'))
-const Insights = lazy(() => import('./Insights'))
-const ClassChat = lazy(() => import('./ClassChat'))
-const Settings = lazy(() => import('./Settings'))
+const TeacherAssignments = lazyPage(() => import('./TeacherAssignments'), <Loading />)
+const Insights = lazyPage(() => import('./Insights'), <Loading />)
+const ClassChat = lazyPage(() => import('./ClassChat'), <Loading />)
+const Settings = lazyPage(() => import('./Settings'), <Loading />)
+const PAGES = [TeacherAssignments, Insights, ClassChat, Settings]
 
 type Props = { user: User; page: string; onUserUpdate: (changes: Partial<User>) => void; onLogout: () => Promise<void> }
 
@@ -39,6 +42,12 @@ export default function TeacherDashboard({ user, page, onUserUpdate, onLogout }:
   const stats = useLoad(id, async () => (id ? classStats(id) : { students: [], days: [] }))
   const unread = useUnread(id, user.id, page, 'chat')
   const [request, setRequest] = useState<BuilderRequest | null>(null)
+
+  // Fetch the other pages while the teacher is still looking at the first one, so they open at once.
+  useEffect(() => {
+    const timer = setTimeout(() => fetchEarly(PAGES.map(p => p.load())), 800)
+    return () => clearTimeout(timer)
+  }, [])
 
   // Coming back to the tab after a while shows what the students did in the meantime.
   const refresh = useRef(() => {})
@@ -111,7 +120,7 @@ export default function TeacherDashboard({ user, page, onUserUpdate, onLogout }:
         <ClassPicker classes={classes.data} selected={id} canAdd={page === 'classes'} teacherId={user.id} onPick={pick}
           onAdded={c => { classes.change(list => [...list, c]); pick(c) }} />
       )}
-      <Suspense fallback={<Loading />}>{screen()}</Suspense>
+      {screen()}
     </AppShell>
   )
 }
@@ -147,8 +156,6 @@ function ClassPicker({ classes, selected, canAdd, teacherId, onPick, onAdded }: 
     </div>
   )
 }
-
-const Loading = () => <div className="cp-muted" role="status">Loading...</div>
 
 const LoadError = ({ what, onRetry }: { what: string; onRetry: () => void }) => (
   <div className="cp-note bad" role="alert">{what} could not be loaded. Check your connection. <button className="cp-btn small" style={{ marginLeft: '8px' }} onClick={onRetry}>TRY AGAIN</button></div>

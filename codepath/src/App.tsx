@@ -1,10 +1,11 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { useEffect } from 'react'
+import { Splash } from './components/EduBot'
 import Landing from './components/Landing'
+import { fetchEarly, lazyPage } from './lib/lazyPage'
 import { usePath } from './lib/router'
 
-const loadAccountApp = () => import('./AccountApp')
-const AccountApp = lazy(loadAccountApp)
-const VerifyCertificate = lazy(() => import('./components/VerifyCertificate'))
+const AccountApp = lazyPage(() => import('./AccountApp'), <Splash />)
+const VerifyCertificate = lazyPage(() => import('./components/VerifyCertificate'), <Splash />)
 
 // Whether this browser has a saved login (Supabase keeps it under this name).
 function hasSavedLogin() {
@@ -18,12 +19,11 @@ export default function App() {
 
   // Visitors get the landing page without waiting for the account code; it loads in the background.
   useEffect(() => {
-    const timer = setTimeout(loadAccountApp, 1200)
+    const timer = setTimeout(() => fetchEarly([AccountApp.load()]), 1200)
     return () => clearTimeout(timer)
   }, [])
 
-  const splash = <div className="cp-splash">&gt;&gt; LOADING CODEPATH...</div>
-  if (path.startsWith('/verify')) return <Suspense fallback={splash}><VerifyCertificate /></Suspense>
+  if (path.startsWith('/verify')) return <VerifyCertificate />
   if (path === '/' && !FROM_EMAIL_LINK && !hasSavedLogin()) return <Landing />
-  return <Suspense fallback={splash}><AccountApp /></Suspense>
+  return <AccountApp />
 }

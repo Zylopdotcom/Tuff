@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { linkTo } from '../lib/router'
+import EduBot from './EduBot'
 
 export type NavItem = { page: string; icon: string; label: string; badge?: number; extra?: boolean }
 
@@ -26,7 +27,7 @@ export default function AppShell({ items, page, children }: { items: NavItem[]; 
   return (
     <div className="cp-shell">
       <nav className={`cp-nav ${open ? 'open' : ''}`} aria-label="Main menu">
-        <div className="cp-logo" aria-hidden="true">CP</div>
+        <div className="cp-logo"><EduBot size={46} /></div>
         {all.filter(i => !extras.includes(i)).map(item)}
         {extras.length > 0 && (
           <>

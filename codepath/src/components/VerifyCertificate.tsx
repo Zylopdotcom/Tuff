@@ -3,6 +3,7 @@ import { describeCertificate } from '../data/certificates'
 import { shortDate } from '../lib/dates'
 import { linkTo, navigate, usePath } from '../lib/router'
 import { AuthShell, Field, Message } from './AuthUi'
+import Burst from './Burst'
 import { primaryButton } from '../lib/auth'
 
 type Result = { state: 'checking' } | { state: 'missing' } | { state: 'failed' } | { state: 'found'; holder: string; key: string; earned_at: string }
@@ -42,7 +43,8 @@ function Lookup({ code }: { code: string }) {
   if (result.state === 'missing') return <Message kind="error">✗ No CodePath certificate has the code {code}. Check that it is typed exactly as printed.</Message>
   const about = describeCertificate(result.key)
   return (
-    <div role="status" style={{ border: '1px solid #00ff88', background: '#00ff8811', padding: '18px 20px', color: '#00ff88', fontSize: '15px', lineHeight: 1.8 }}>
+    <div role="status" style={{ position: 'relative', border: '1px solid #00ff88', background: '#00ff8811', padding: '18px 20px', color: '#00ff88', fontSize: '15px', lineHeight: 1.8 }}>
+      <Burst />
       <div style={{ fontSize: '18px', marginBottom: '6px' }}>✓ This certificate is real</div>
       <div dir="auto" style={{ color: '#fff', fontSize: '20px' }}>{result.holder}</div>
       <div>completed <b>{about?.title ?? result.key}</b></div>
