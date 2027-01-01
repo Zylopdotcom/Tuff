@@ -78,7 +78,9 @@ export default function Settings({ user, onUserUpdate, onLogout }: Props) {
 }
 
 function Profile({ user, student, onUserUpdate }: { user: User; student: boolean; onUserUpdate: Props['onUserUpdate'] }) {
-  const [name, setName] = useState(user.username)
+  // Until someone types here, the field follows the profile, which can arrive later from another device.
+  const [typed, setTyped] = useState<string | null>(null)
+  const name = typed ?? user.username
   const [busy, setBusy] = useState<'photo' | 'name' | null>(null)
   const [message, setMessage] = useState<Message>(null)
   const file = useRef<HTMLInputElement>(null)
@@ -90,6 +92,7 @@ function Profile({ user, student, onUserUpdate }: { user: User; student: boolean
     try {
       await saveProfile(user.id, { username })
       onUserUpdate({ username })
+      setTyped(null)
       setMessage({ text: 'Saved ✓' })
     } catch {
       setMessage({ bad: true, text: 'Your name could not be saved. Try again.' })
@@ -143,7 +146,7 @@ function Profile({ user, student, onUserUpdate }: { user: User; student: boolean
           <form onSubmit={saveName}>
             <label className="cp-muted" htmlFor="username" style={{ display: 'block', marginBottom: '4px' }}>Name</label>
             <div className="cp-row">
-              <input id="username" className="cp-field" style={{ flex: 1 }} value={name} maxLength={40} autoComplete="nickname" onChange={e => setName(e.target.value)} />
+              <input id="username" className="cp-field" style={{ flex: 1 }} value={name} maxLength={40} autoComplete="nickname" onChange={e => setTyped(e.target.value)} />
               <button className="cp-btn primary" disabled={!!busy || !name.trim() || name.trim() === user.username}>{busy === 'name' ? 'SAVING...' : 'SAVE'}</button>
             </div>
           </form>
