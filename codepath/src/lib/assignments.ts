@@ -79,12 +79,19 @@ export async function deleteAssignment(id: string) {
   if (error) throw error
 }
 
+const ROWS = 1000 // the most the database returns at a time
+
 // Teachers get the submissions to their assignments; students only their own.
 export async function listSubmissions(assignmentIds: string[]): Promise<Submission[]> {
-  if (assignmentIds.length === 0) return []
-  const { data, error } = await supabase.from('assignment_submissions').select('*').in('assignment_id', assignmentIds)
-  if (error) throw error
-  return (data ?? []) as Submission[]
+  const all: Submission[] = []
+  // A class that hands in a lot during a year needs more than one page.
+  for (let page = 0; assignmentIds.length && all.length === page * ROWS; page++) {
+    const { data, error } = await supabase.from('assignment_submissions').select('*').in('assignment_id', assignmentIds)
+      .order('assignment_id').order('student_id').range(all.length, all.length + ROWS - 1)
+    if (error) throw error
+    all.push(...(data as Submission[]))
+  }
+  return all
 }
 
 export async function saveSubmission(s: Pick<Submission, 'assignment_id' | 'student_id' | 'code' | 'passed' | 'feedback' | 'check_results'>): Promise<Submission> {

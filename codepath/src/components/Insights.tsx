@@ -102,7 +102,7 @@ export default function Insights({ classRow, userId, students, stats, work, onAs
             bars={lastDays(14).map(d => ({ key: d, label: shortWeekday(d)[0], value: active.get(d) ?? 0, title: shortWeekday(d, true) }))} />
         </section>
         <div className="cp-stack">
-          <Leaderboard classId={classRow.id} userId={userId} />
+          <Leaderboard classId={classRow.id} userId={userId} refresh={students.map(s => s.xp).join()} />
           <label className="cp-muted" style={{ display: 'flex', gap: '10px', alignItems: 'center', cursor: 'pointer' }}>
             <input type="checkbox" checked={classRow.leaderboard} onChange={e => showRanking(e.target.checked)} style={{ accentColor: 'var(--primary)', width: '18px', height: '18px' }} />
             Students see this ranking on their home page

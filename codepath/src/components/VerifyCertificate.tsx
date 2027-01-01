@@ -22,6 +22,13 @@ async function lookUp(code: string): Promise<Result> {
   }
 }
 
+// The code in the address. One that was copied incompletely can be impossible to decode; it is then
+// looked up as it is, and not found.
+function codeIn(path: string) {
+  const code = path.split('/')[2] ?? ''
+  try { return decodeURIComponent(code).toUpperCase() } catch { return code }
+}
+
 function Lookup({ code }: { code: string }) {
   const [result, setResult] = useState<Result>({ state: 'checking' })
   useEffect(() => {
@@ -46,7 +53,7 @@ function Lookup({ code }: { code: string }) {
 
 // Anyone with the code printed on a certificate can check it here, for example an employer.
 export default function VerifyCertificate() {
-  const code = decodeURIComponent(usePath().split('/')[2] ?? '').toUpperCase()
+  const code = codeIn(usePath())
   const [input, setInput] = useState(code)
   function submit(e: FormEvent) {
     e.preventDefault()
