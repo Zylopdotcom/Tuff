@@ -14,7 +14,8 @@ export type User = {
   badges?: string[]
   completed_levels?: string[]
   xp?: number
-  certificates?: Record<string, string> // certificate key -> ISO date earned
+  streak_freezes?: number // each one covers a missed day (earned every 7 days in a row, at most 2)
+  daily_goal?: number // XP per day: 20, 50 or 100
   role?: 'learner' | 'teacher' | 'student'
   class_id?: string | null // students only: the class their teacher put them in
 }
@@ -29,8 +30,8 @@ export function loginEmail(identifier: string) {
   return id.includes('@') ? id : `${id}@${STUDENT_EMAIL_DOMAIN}`
 }
 
-// Signup can leave the page (Google sign-in, or confirming the email), so the chosen
-// path and username are kept here until the profile is created.
+// Signup can leave the page (Google sign-in, or confirming the email), so the chosen path, username
+// and role are kept here until the profile is created.
 const PENDING_KEY = 'codepath_pending_signup'
 type Pending = { language: string; username?: string; role?: 'learner' | 'teacher' }
 
@@ -38,20 +39,28 @@ export function savePending(p: Pending) {
   try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)) } catch { /* storage unavailable */ }
 }
 
-export function takePending(): Pending | null {
+// What was chosen at signup. The account holds a copy too, for people who open the confirmation
+// email on another device.
+export function takePending(session: Session): Pending | null {
   try {
-    const raw = localStorage.getItem(PENDING_KEY)
+    const kept = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as Pending | null
     localStorage.removeItem(PENDING_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
+    if (kept?.language) return kept
+  } catch { /* storage unavailable */ }
+  const { language, role } = session.user.user_metadata ?? {}
+  return language ? { language: String(language), role: role === 'teacher' ? 'teacher' : 'learner' } : null
 }
 
 export async function loadProfile(userId: string): Promise<User | null> {
   const { data, error } = await supabase.from('users').select('*').eq('id', userId).maybeSingle()
   if (error) throw error
   return data as User | null
+}
+
+// The only columns people may change themselves; everything else is decided by the database.
+export async function saveProfile(userId: string, changes: Partial<Pick<User, 'username' | 'avatar_url' | 'language' | 'daily_goal'>>) {
+  const { error } = await supabase.from('users').update(changes).eq('id', userId)
+  if (error) throw error
 }
 
 // A friendly default name: what the user typed, else their Google name, else the start of their email.
@@ -69,4 +78,22 @@ export async function createProfile(session: Session, language: string, typedUse
     .single()
   if (error) throw error
   return data as User
+}
+
+// The last known profile, kept on this device so the dashboard can open at once while a fresh
+// copy loads. Cleared on logout.
+const CACHE_KEY = 'codepath_profile'
+
+export function cachedProfile(userId: string): User | null {
+  try {
+    const user = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as User | null
+    return user?.id === userId ? user : null
+  } catch { return null }
+}
+
+export function cacheProfile(user: User | null) {
+  try {
+    if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user))
+    else localStorage.removeItem(CACHE_KEY)
+  } catch { /* storage unavailable */ }
 }

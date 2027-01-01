@@ -2,12 +2,27 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>CodePath | Find your programming path</title>
+    <meta name="description" content="Not sure which programming language to start with? Chat with EduBot, get your field and first language, then learn with lessons, practice and an AI tutor. Free, in English or Arabic." />
+    <meta name="theme-color" content="#050d12" />
+    <meta property="og:title" content="CodePath | Find your programming path" />
+    <meta property="og:description" content="Chat with EduBot, get your field and first language, then learn with lessons, practice and an AI tutor. Free." />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://tuff-pi.vercel.app/icons/icon-512.png" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>codepath</title>
+    <link rel="apple-touch-icon" href="/icons/icon-180.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/fonts/share-tech-mono.woff2" as="font" type="font/woff2" crossorigin />
+    <style>
+      /* Shown until the app's own files arrive, so the page is never blank. */
+      .boot { min-height: 100vh; display: flex; align-items: center; justify-content: center; background: #050d12; color: #00fff7; font: 14px 'Share Tech Mono', monospace; letter-spacing: 3px; }
+      body { margin: 0; background: #050d12; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot">&gt;&gt; LOADING CODEPATH...</div></div>
+    <noscript>CodePath needs JavaScript to run. Please turn it on in your browser.</noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

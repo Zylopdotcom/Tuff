@@ -1,14 +1,9 @@
-// Experience points (XP) and learner levels.
+// Experience points (XP) and learner levels. The amounts are awarded by the database
+// (supabase/migrations/20270101_server_side_progress.sql); these are only for showing them.
 
-export const XP = {
-  levelBase: 50, // completing a level for the first time
-  quizFirstTry: 10, // bonus when the quiz was right on the first try
-  perHint: 10, // taken off for each hint used
-  levelMin: 20, // a completed level is always worth at least this
-  badge: 25,
-  dailyLogin: 5,
-  assignment: 40, // passing an assignment from the teacher
-}
+export const XP = { level: 50, assignment: 40, practicePerAnswer: 2 }
+
+export const GOALS = [20, 50, 100] // XP per day to choose from
 
 export const LEVEL_TITLES = ['Newbie', 'Apprentice', 'Coder', 'Builder', 'Hacker', 'Engineer', 'Architect', 'Wizard', 'Legend']
 
@@ -30,11 +25,3 @@ export function levelInfo(xp: number) {
 }
 
 export type LevelResult = { quizFirstTry: boolean; hintsUsed: number }
-
-export function levelXp(r: LevelResult) {
-  return Math.max(XP.levelMin, XP.levelBase + (r.quizFirstTry ? XP.quizFirstTry : 0) - XP.perHint * r.hintsUsed)
-}
-
-export function interviewXp(scorePercent: number) {
-  return Math.round(Math.max(0, Math.min(100, scorePercent)) / 2)
-}

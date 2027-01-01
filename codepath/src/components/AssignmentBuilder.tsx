@@ -1,21 +1,21 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import type { Theme } from '../lib/themes'
-import type { User } from '../lib/profile'
-import type { ClassRow } from '../lib/classroom'
-import { languages } from '../data/languages'
-import { askAI, type ChatMessage } from '../lib/ai'
+import { useEffect, useRef, useState } from 'react'
+import { EDITOR_NAMES, languages } from '../data/languages'
+import { aiErrorText, streamAI, type ChatMessage } from '../lib/ai'
 import {
-  type Assignment, type Draft, LIMITS, EDITOR_NAMES, editorsFor, classCoverage, coverageSummary, untaughtTopics,
-  builderPrompt, historyForAI, readBuilderReply, createAssignment,
+  type Assignment, type Draft, LIMITS, builderPrompt, classCoverage, coverageSummary, createAssignment, editorsFor, historyForAI, readBuilderReply, untaughtTopics,
 } from '../lib/assignments'
+import { type ClassRow, commonPath } from '../lib/classroom'
+import type { User } from '../lib/profile'
+import { linkTo } from '../lib/router'
 import RichText from './RichText'
+
+export type BuilderRequest = { text: string; path: string }
 
 type Props = {
   classRow: ClassRow
   students: User[] // everyone in the class
   teacherId: string
-  t: Theme
-  onCancel: () => void
+  request: BuilderRequest | null // a first message already written, e.g. from Insights
   onPublished: (a: Assignment, studentCount: number) => void
 }
 
@@ -30,28 +30,21 @@ const SUGGESTIONS = [
 
 const isPast = (localDateTime: string) => Date.parse(localDateTime) <= Date.now()
 
-// The path most of the class is on, so the teacher usually doesn't have to pick one.
-function commonPath(students: User[]) {
-  const counts = new Map<string, number>()
-  students.forEach(s => languages[s.language] && counts.set(s.language, (counts.get(s.language) ?? 0) + 1))
-  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'javascript'
-}
-
 // The teacher describes the assignment to EduBot, which knows the path and how far each student
-// has got. EduBot's draft appears on the right, where the teacher can edit it and publish it.
-export default function AssignmentBuilder({ classRow, students, teacherId, t, onCancel, onPublished }: Props) {
+// has got. EduBot's draft appears beside the chat, where the teacher can edit it and publish it.
+export default function AssignmentBuilder({ classRow, students, teacherId, request, onPublished }: Props) {
   // Until the teacher picks a path, follow the class: most of its students' path.
-  const [pickedPath, setPickedPath] = useState<string | null>(null)
+  const [pickedPath, setPickedPath] = useState<string | null>(request && languages[request.path] ? request.path : null)
   const pathId = pickedPath ?? commonPath(students)
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [draft, setDraft] = useState<Draft | null>(null)
   const [due, setDue] = useState('')
-  const [input, setInput] = useState('')
+  const [input, setInput] = useState(request?.text ?? '')
+  const [partial, setPartial] = useState('')
   const [loading, setLoading] = useState(false)
   const [publishing, setPublishing] = useState(false)
   const [error, setError] = useState('')
-  const [dots, setDots] = useState('')
-  const bottomRef = useRef<HTMLDivElement>(null)
+  const bottom = useRef<HTMLDivElement>(null)
 
   const path = languages[pathId]
   const pathStudents = students.filter(s => s.language === pathId)
@@ -60,12 +53,7 @@ export default function AssignmentBuilder({ classRow, students, teacherId, t, on
   const warnings = draft ? untaughtTopics(draft.topics, coverage) : []
   const editors = editorsFor(pathId)
 
-  useEffect(() => { bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }) }, [messages, loading])
-  useEffect(() => {
-    if (!loading) return
-    const timer = setInterval(() => setDots(d => (d.length >= 3 ? '' : d + '.')), 400)
-    return () => clearInterval(timer)
-  }, [loading])
+  useEffect(() => { bottom.current?.scrollIntoView({ block: 'nearest' }) }, [messages, partial, loading])
 
   async function send(text = input) {
     const question = text.trim().slice(0, MAX_INPUT)
@@ -77,42 +65,38 @@ export default function AssignmentBuilder({ classRow, students, teacherId, t, on
     setError('')
     try {
       const system = builderPrompt({ className: classRow.name, path, students: pathStudents, coverage, draft })
-      const reply = (await askAI(system, historyForAI(history), MAX_TOKENS)).trim()
+      const reply = (await streamAI(system, historyForAI(history), MAX_TOKENS, setPartial)).trim()
       setMessages([...history, { role: 'assistant', content: reply }])
       const next = readBuilderReply(reply, pathId).draft
       if (next) setDraft(next)
-    } catch {
-      setError('[ ERROR ] EduBot could not answer. Try again.')
+    } catch (e) {
+      setError(aiErrorText(e, 'EduBot could not answer. Try again.'))
       setMessages(messages) // drop the unanswered message so it can be sent again
       setInput(question)
     }
+    setPartial('')
     setLoading(false)
   }
 
   function startOver() {
-    if (started && !window.confirm('Start over? The conversation and the draft are cleared.')) return
-    setMessages([]); setDraft(null); setDue(''); setError(''); setInput('')
+    if (!window.confirm('Start over? The conversation and the draft are cleared.')) return
+    setMessages([])
+    setDraft(null)
+    setDue('')
+    setError('')
+    setInput('')
   }
 
   async function publish() {
-    if (!draft || publishing) return
+    if (!draft) return
     const checks = draft.checks.map(c => c.trim()).filter(Boolean)
-    if (!draft.title.trim() || !draft.instructions.trim() || checks.length === 0) {
-      setError('[ ERROR ] The assignment needs a title, instructions and at least one check.')
-      return
-    }
-    if (checks.length > LIMITS.checks) {
-      setError(`[ ERROR ] Use at most ${LIMITS.checks} checks.`)
-      return
-    }
-    if (due && isPast(due)) {
-      setError('[ ERROR ] Pick a due date in the future, or leave it empty.')
-      return
-    }
+    if (!draft.title.trim() || !draft.instructions.trim() || !checks.length) return setError('The assignment needs a title, instructions and at least one check.')
+    if (checks.length > LIMITS.checks) return setError(`Use at most ${LIMITS.checks} checks.`)
+    if (due && isPast(due)) return setError('Pick a due date in the future, or leave it empty.')
     setPublishing(true)
     setError('')
     try {
-      const a = await createAssignment({
+      onPublished(await createAssignment({
         class_id: classRow.id, teacher_id: teacherId, path: pathId,
         title: draft.title.trim().slice(0, LIMITS.title),
         instructions: draft.instructions.trim().slice(0, LIMITS.instructions),
@@ -121,151 +105,108 @@ export default function AssignmentBuilder({ classRow, students, teacherId, t, on
         checks: checks.map(c => c.slice(0, LIMITS.checkChars)),
         topics: draft.topics.slice(0, LIMITS.topics),
         due_at: due ? new Date(due).toISOString() : null,
-      })
-      onPublished(a, pathStudents.length)
+      }), pathStudents.length)
     } catch {
-      setError('[ ERROR ] Could not publish the assignment. Try again.')
+      setError('The assignment could not be published. Try again.')
       setPublishing(false)
     }
   }
 
   const edit = (changes: Partial<Draft>) => setDraft(d => (d ? { ...d, ...changes } : d))
 
-  const button = (primary = false): CSSProperties => ({
-    background: primary ? t.border : 'transparent', border: `1px solid ${primary ? t.primary : t.secondary}`,
-    color: primary ? t.primary : t.secondary, padding: '8px 14px', fontFamily: t.font, fontSize: '11px', letterSpacing: '1px', cursor: 'pointer',
-  })
-  const field: CSSProperties = { width: '100%', boxSizing: 'border-box', background: t.bg, border: `1px solid ${t.border}`, color: t.primary, caretColor: t.primary, padding: '8px 10px', fontFamily: t.font, fontSize: '12px', outline: 'none' }
-  const label: CSSProperties = { color: t.secondary, fontSize: '10px', letterSpacing: '2px', margin: '12px 0 6px' }
-  const panel: CSSProperties = { border: `1px solid ${t.border}`, background: t.bgSecondary, display: 'flex', flexDirection: 'column', minWidth: 0 }
-
   // Each student's furthest finished level, so the teacher sees what EduBot sees.
   const positions = pathStudents.map(s => {
-    let last = -1
-    coverage.forEach((c, i) => { if (c.done.includes(s.username)) last = i })
-    return { name: s.username, level: last >= 0 ? coverage[last].title : 'not started' }
+    const last = coverage.findLast(c => c.done.includes(s.username))
+    return { name: s.username, level: last?.title ?? 'not started' }
   })
 
   return (
-    <div>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
-        <button style={button()} onClick={onCancel}>← BACK</button>
-        <div style={{ color: t.primary, fontSize: '18px', letterSpacing: '2px' }}>New assignment · {classRow.name}</div>
+    <div className="cp-stack" style={{ gap: '16px' }}>
+      <div>
+        <a {...linkTo('/assignments')} className="cp-muted" style={{ display: 'inline-block', padding: '4px 0', marginBottom: '8px' }}>← All assignments</a>
+        <h2 className="cp-title" style={{ margin: 0 }}>New assignment</h2>
       </div>
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', marginBottom: '12px' }}>
-        <span style={{ color: t.secondary, fontSize: '11px', letterSpacing: '1px' }}>FOR STUDENTS ON:</span>
-        <select aria-label="Path" value={pathId} disabled={started} onChange={e => setPickedPath(e.target.value)} style={{ ...field, width: 'auto', padding: '6px 8px', opacity: started ? 0.7 : 1 }}>
+      <div className="cp-row">
+        <label className="cp-muted" htmlFor="builder-path">For students on</label>
+        <select id="builder-path" className="cp-field" value={pathId} disabled={started} onChange={e => setPickedPath(e.target.value)} style={{ maxWidth: '100%' }}>
           {Object.values(languages).map(p => {
             const n = students.filter(s => s.language === p.id).length
             return <option key={p.id} value={p.id}>{p.field} ({p.firstLanguage}) · {n} student{n === 1 ? '' : 's'}</option>
           })}
         </select>
-        {started && <button style={button()} onClick={startOver}>START OVER</button>}
+        {started && <button className="cp-btn small" onClick={startOver}>START OVER</button>}
       </div>
 
-      <div style={{ background: t.bgSecondary, border: `1px solid ${t.border}`, padding: '12px 14px', marginBottom: '16px' }}>
-        <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '2px', marginBottom: '6px' }}>[ WHAT EDUBOT KNOWS ABOUT THIS CLASS ]</div>
-        <div style={{ color: t.primary, fontSize: '12px', marginBottom: positions.length ? '6px' : 0 }}>{coverageSummary(coverage, pathStudents)}</div>
-        {positions.length > 0 && (
-          <div style={{ color: t.secondary, fontSize: '11px', lineHeight: 1.7 }}>
-            {positions.map(p => <span key={p.name} style={{ marginRight: '14px', whiteSpace: 'nowrap' }}>{p.name}: <span style={{ color: t.primary }}>{p.level}</span></span>)}
-          </div>
-        )}
-      </div>
+      <section className="cp-card">
+        <h3 className="cp-kicker" style={{ fontWeight: 'normal', marginTop: 0 }}>[ WHAT EDUBOT KNOWS ABOUT THIS CLASS ]</h3>
+        <div style={{ fontSize: '14px' }}>{coverageSummary(coverage, pathStudents)}</div>
+        {positions.length > 0 && <div className="cp-row cp-muted" style={{ gap: '4px 16px', marginTop: '6px' }}>{positions.map(p => <span key={p.name}>{p.name}: <span style={{ color: 'var(--primary)' }}>{p.level}</span></span>)}</div>}
+      </section>
 
-      {error && <div role="alert" style={{ color: '#ff4444', fontSize: '12px', marginBottom: '12px' }}>{error}</div>}
+      {error && <div role="alert" className="cp-note bad">{error}</div>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(340px, 1fr))', gap: '16px', alignItems: 'start' }}>
-        {/* Conversation with EduBot */}
-        <div style={{ ...panel, height: 'min(600px, calc(100vh - 160px))', minHeight: '420px' }}>
-          <div style={{ padding: '10px 14px', borderBottom: `1px solid ${t.border}`, color: t.primary, fontSize: '12px', letterSpacing: '2px' }}>EDUBOT · ASSIGNMENT ASSISTANT</div>
-          <div style={{ flex: 1, overflowY: 'auto', padding: '14px', display: 'flex', flexDirection: 'column', gap: '10px' }}>
-            <div style={{ color: t.secondary, fontSize: '12px', lineHeight: 1.7 }}>
-              &gt;&gt; Tell me what the assignment should practise. I know what your {pathStudents.length === 1 ? 'student has' : `${pathStudents.length} students have`} finished on this path, and I'll tell you if you ask for something they haven't learned yet. English or Arabic is fine.
+      <div className="cp-pair">
+        <section className="cp-chat" style={{ height: 'min(620px, calc(100dvh - 120px))' }} aria-label="Chat with EduBot">
+          <div className="cp-editor-bar"><span>EDUBOT</span></div>
+          <div className="log" role="log">
+            <div className="cp-muted">
+              Tell me what the assignment should practise. I know what your {pathStudents.length === 1 ? 'student has' : `${pathStudents.length} students have`} finished on this path, and I&apos;ll tell you if you ask for something they haven&apos;t learned yet. English or Arabic is fine.
             </div>
-            {messages.length === 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                {SUGGESTIONS.map(s => (
-                  <button key={s} onClick={() => send(s)} style={{ ...button(), textAlign: 'left', fontSize: '11px', letterSpacing: '0.5px' }}>{s} →</button>
-                ))}
-              </div>
-            )}
+            {!messages.length && SUGGESTIONS.map(s => <button key={s} className="cp-option" onClick={() => send(s)}>{s} →</button>)}
             {messages.map((m, i) => {
-              if (m.role === 'user') {
-                return <div key={i} data-role="user" dir="auto" style={{ alignSelf: 'flex-end', maxWidth: '85%', background: t.border, border: `1px solid ${t.border}`, color: t.primary, padding: '8px 12px', fontSize: '12px', lineHeight: 1.6, whiteSpace: 'pre-wrap' }}>{m.content}</div>
-              }
+              if (m.role === 'user') return <div key={i} data-role="user" className="cp-bubble me"><RichText text={m.content} /></div>
               const r = readBuilderReply(m.content, pathId)
               return (
-                <div key={i} data-role="assistant" style={{ alignSelf: 'flex-start', maxWidth: '92%', background: t.bg, border: `1px solid ${t.border}`, padding: '8px 12px' }}>
-                  {r.message && <RichText text={r.message} t={t} />}
-                  {r.draft && <div style={{ color: '#00ff88', fontSize: '11px', marginTop: r.message ? '6px' : 0 }}>✓ Draft updated: see it on the right.</div>}
-                  {r.unreadable && <div style={{ color: '#ffb02e', fontSize: '11px', marginTop: '6px' }}>⚠ The draft didn't come through. Ask EduBot to send it again.</div>}
+                <div key={i} data-role="assistant" className="cp-bubble">
+                  {r.message && <RichText text={r.message} />}
+                  {r.draft && <div style={{ color: '#00ff88', fontSize: '13px', marginTop: '4px' }}>✓ The draft is updated.</div>}
+                  {r.unreadable && <div style={{ color: '#ffb02e', fontSize: '13px', marginTop: '4px' }}>⚠ The draft didn&apos;t come through. Ask EduBot to send it again.</div>}
                 </div>
               )
             })}
-            {loading && <div style={{ color: t.secondary, fontSize: '11px', letterSpacing: '2px' }}>EDUBOT IS THINKING{dots}</div>}
-            <div ref={bottomRef} />
-          </div>
-          <div style={{ display: 'flex', gap: '8px', padding: '10px 14px', borderTop: `1px solid ${t.border}` }}>
-            <textarea
-              dir="auto"
-              aria-label="Message to EduBot"
-              value={input}
-              onChange={e => setInput(e.target.value)}
-              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
-              placeholder={draft ? 'ask for changes, e.g. "make it a bit harder"' : 'e.g. "an easy loops exercise about a shopping list"'}
-              rows={2}
-              maxLength={MAX_INPUT}
-              style={{ ...field, flex: 1, resize: 'none' }}
-            />
-            <button onClick={() => send()} disabled={loading || !input.trim()} style={{ ...button(true), opacity: loading || !input.trim() ? 0.5 : 1 }}>SEND</button>
-          </div>
-        </div>
-
-        {/* The draft, editable by the teacher */}
-        <div style={{ ...panel, padding: '14px' }}>
-          <div style={{ color: t.primary, fontSize: '12px', letterSpacing: '2px' }}>DRAFT</div>
-          {!draft ? (
-            <div style={{ color: t.secondary, fontSize: '12px', lineHeight: 1.8, marginTop: '10px' }}>&gt;&gt; EduBot's draft appears here. You can edit any part of it before you publish.</div>
-          ) : (
-            <>
-              <div style={label}>TITLE</div>
-              <input aria-label="Title" value={draft.title} maxLength={LIMITS.title} onChange={e => edit({ title: e.target.value })} style={field} />
-              <div style={label}>INSTRUCTIONS FOR THE STUDENTS</div>
-              <textarea aria-label="Instructions" dir="auto" value={draft.instructions} maxLength={LIMITS.instructions} rows={9} onChange={e => edit({ instructions: e.target.value })} style={{ ...field, resize: 'vertical', lineHeight: 1.6 }} />
-              <div style={label}>STARTER CODE</div>
-              <textarea aria-label="Starter code" value={draft.starter_code} maxLength={LIMITS.starterCode} rows={6} spellCheck={false} onChange={e => edit({ starter_code: e.target.value })} style={{ ...field, resize: 'vertical', fontFamily: "'Share Tech Mono', monospace", whiteSpace: 'pre' }} />
-              <div style={label}>CHECKS · ONE PER LINE · EDUBOT MARKS THE WORK WITH THESE</div>
-              <textarea aria-label="Checks" dir="auto" value={draft.checks.join('\n')} rows={5} onChange={e => edit({ checks: e.target.value.split('\n') })} style={{ ...field, resize: 'vertical', lineHeight: 1.6 }} />
-              <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
-                <div>
-                  <div style={label}>LANGUAGE</div>
-                  {editors.length > 1 ? (
-                    <select aria-label="Editor language" value={draft.editor} onChange={e => edit({ editor: e.target.value })} style={{ ...field, width: 'auto' }}>
-                      {editors.map(e => <option key={e} value={e}>{EDITOR_NAMES[e] ?? e}</option>)}
-                    </select>
-                  ) : <div style={{ color: t.primary, fontSize: '12px' }}>{EDITOR_NAMES[editors[0]] ?? editors[0]}</div>}
-                </div>
-                <div>
-                  <div style={label}>DUE DATE (OPTIONAL)</div>
-                  <input aria-label="Due date" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} style={{ ...field, width: 'auto', colorScheme: 'dark' }} />
-                </div>
+            {loading && (
+              <div className="cp-bubble">
+                {partial && <RichText text={partial.split(/<a(?:ssignment>)?/i)[0]} />}
+                <span className="cp-muted">{/<assignment>/i.test(partial) ? 'Writing the assignment...' : partial ? '' : 'EduBot is thinking...'}</span>
               </div>
-              {draft.topics.length > 0 && (
-                <div style={{ color: t.secondary, fontSize: '11px', marginTop: '12px' }}>USES: <span style={{ color: t.primary }}>{draft.topics.join(', ')}</span></div>
-              )}
+            )}
+            <div ref={bottom} />
+          </div>
+          <form className="cp-chat-form" onSubmit={e => { e.preventDefault(); send() }}>
+            <textarea className="cp-field" dir="auto" aria-label="Message to EduBot" value={input} onChange={e => setInput(e.target.value)} rows={input.length > 90 ? 4 : 2} maxLength={MAX_INPUT}
+              onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send() } }}
+              placeholder={draft ? 'ask for changes, e.g. "make it a bit harder"' : 'e.g. "an easy loops exercise about a shopping list"'} />
+            <button className="cp-btn primary" disabled={loading || !input.trim()}>SEND</button>
+          </form>
+        </section>
+
+        <section className="cp-card cp-form" aria-label="Draft">
+          <h3 className="cp-kicker" style={{ fontWeight: 'normal', margin: 0 }}>[ DRAFT ]</h3>
+          {!draft ? <p className="cp-muted" style={{ marginTop: '10px' }}>EduBot&apos;s draft appears here. You can edit any part of it before you publish.</p> : (
+            <>
+              <label>Title<input className="cp-field" value={draft.title} maxLength={LIMITS.title} onChange={e => edit({ title: e.target.value })} /></label>
+              <label>Instructions for the students<textarea className="cp-field" dir="auto" value={draft.instructions} maxLength={LIMITS.instructions} rows={9} onChange={e => edit({ instructions: e.target.value })} /></label>
+              <label>Starter code<textarea className="cp-field" value={draft.starter_code} maxLength={LIMITS.starterCode} rows={6} spellCheck={false} dir="ltr" onChange={e => edit({ starter_code: e.target.value })} style={{ whiteSpace: 'pre', fontFamily: "'Share Tech Mono', monospace" }} /></label>
+              <label>Checks, one per line (EduBot marks the work with these)<textarea className="cp-field" dir="auto" value={draft.checks.join('\n')} rows={5} onChange={e => edit({ checks: e.target.value.split('\n') })} /></label>
+              <div className="cp-pair">
+                <label>Language
+                  <select className="cp-field" value={draft.editor} disabled={editors.length === 1} onChange={e => edit({ editor: e.target.value })}>{editors.map(e => <option key={e} value={e}>{EDITOR_NAMES[e] ?? e}</option>)}</select>
+                </label>
+                <label>Due date (optional)<input className="cp-field" type="datetime-local" value={due} onChange={e => setDue(e.target.value)} style={{ colorScheme: 'dark' }} /></label>
+              </div>
+              {draft.topics.length > 0 && <div className="cp-muted" style={{ marginTop: '12px' }}>Uses: {draft.topics.join(', ')}</div>}
               {warnings.length > 0 && (
-                <div role="note" style={{ border: '1px solid #ffb02e66', background: '#ffb02e11', color: '#ffb02e', fontSize: '11px', lineHeight: 1.7, padding: '8px 10px', marginTop: '10px' }}>
+                <div role="note" className="cp-note warn" style={{ marginTop: '12px' }}>
                   ⚠ Not taught to everyone yet: {warnings.map(w => `"${w.title}" (${w.nobody ? 'nobody has finished it' : `not finished by ${w.notDone.join(', ')}`})`).join('; ')}. You can still publish it.
                 </div>
               )}
-              <button onClick={publish} disabled={publishing} style={{ ...button(true), marginTop: '16px', padding: '12px 18px', fontSize: '12px', letterSpacing: '2px', opacity: publishing ? 0.6 : 1 }}>
-                {publishing ? 'PUBLISHING...' : pathStudents.length ? `[ PUBLISH TO ${pathStudents.length} STUDENT${pathStudents.length === 1 ? '' : 'S'} ]` : '[ PUBLISH ]'}
+              <button className="cp-btn primary" style={{ marginTop: '16px' }} onClick={publish} disabled={publishing}>
+                {publishing ? 'PUBLISHING...' : pathStudents.length ? `PUBLISH TO ${pathStudents.length} STUDENT${pathStudents.length === 1 ? '' : 'S'}` : 'PUBLISH'}
               </button>
             </>
           )}
-        </div>
+        </section>
       </div>
     </div>
   )

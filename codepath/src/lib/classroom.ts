@@ -1,27 +1,34 @@
-// Classrooms: classes, the students in them, and how long students take per level.
+// Classrooms: classes and the students in them.
 import { supabase } from './supabase'
 import type { User } from './profile'
 import { languages } from '../data/languages'
-import { levelKey } from './progress'
 
-export type ClassRow = { id: string; name: string; created_at: string }
-export type LearningEventRow = { kind: string; correct: boolean | null; step_index: number | null; level_id: number | null; created_at: string; path: string }
+export type ClassRow = { id: string; name: string; created_at: string; leaderboard: boolean }
+const CLASS_COLUMNS = 'id, name, created_at, leaderboard'
 
 export async function listClasses(teacherId: string): Promise<ClassRow[]> {
-  const { data, error } = await supabase.from('classes').select('id, name, created_at').eq('teacher_id', teacherId).order('created_at')
+  const { data, error } = await supabase.from('classes').select(CLASS_COLUMNS).eq('teacher_id', teacherId).order('created_at')
   if (error) throw error
   return data ?? []
 }
 
 export async function createClass(teacherId: string, name: string): Promise<ClassRow> {
-  const { data, error } = await supabase.from('classes').insert({ teacher_id: teacherId, name: name.trim() }).select('id, name, created_at').single()
+  const { data, error } = await supabase.from('classes').insert({ teacher_id: teacherId, name: name.trim() }).select(CLASS_COLUMNS).single()
   if (error) throw error
   return data
 }
 
-export async function renameClass(id: string, name: string) {
-  const { error } = await supabase.from('classes').update({ name: name.trim() }).eq('id', id)
+export async function updateClass(id: string, changes: Partial<Pick<ClassRow, 'name' | 'leaderboard'>>) {
+  const { error } = await supabase.from('classes').update(changes).eq('id', id)
   if (error) throw error
+}
+
+export type Rank = { student_id: string; username: string; avatar_url: string | null; xp: number; week_xp: number; streak: number }
+
+export async function classLeaderboard(classId: string): Promise<Rank[]> {
+  const { data, error } = await supabase.rpc('class_leaderboard', { p_class: classId })
+  if (error) throw error
+  return data ?? []
 }
 
 export async function deleteClass(id: string) {
@@ -34,14 +41,6 @@ export async function listStudents(classId: string): Promise<User[]> {
   const { data, error } = await supabase.from('users').select('*').eq('class_id', classId).eq('role', 'student').order('username')
   if (error) throw error
   return (data ?? []) as User[]
-}
-
-export async function studentEvents(studentId: string): Promise<LearningEventRow[]> {
-  const { data, error } = await supabase
-    .from('learning_events').select('kind, correct, step_index, level_id, created_at, path')
-    .eq('user_id', studentId).order('created_at')
-  if (error) throw error
-  return data ?? []
 }
 
 // Calls the class-admin Edge Function, which creates and manages student accounts server-side.
@@ -59,36 +58,17 @@ export async function classAdmin(body: Record<string, unknown>): Promise<Record<
   return data
 }
 
-export type LevelTiming = {
-  stepIndex: number
-  levelId: number
-  title: string
-  done: boolean
-  startedAt?: string // first recorded activity in the level
-  reachedAt?: string // when the code review passed
-  minutes?: number // time from first activity to passing
+// The path most of the class is on, so a teacher usually doesn't have to pick one.
+export function commonPath(students: User[]) {
+  const counts = new Map<string, number>()
+  students.forEach(s => languages[s.language] && counts.set(s.language, (counts.get(s.language) ?? 0) + 1))
+  return [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'javascript'
 }
 
-// For every level of the student's path: whether it is done, when it was reached and how long it took.
-export function levelTimings(student: User, events: LearningEventRow[]): LevelTiming[] {
-  const path = languages[student.language]
-  if (!path) return []
-  const completed = student.completed_levels ?? []
-  return path.steps.flatMap((step, stepIndex) => step.levels.map(level => {
-    const mine = events.filter(e => e.path === path.id && e.step_index === stepIndex && e.level_id === level.id)
-    const pass = mine.find(e => e.kind === 'review' && e.correct)
-    const start = mine[0]
-    const minutes = start && pass ? Math.max(0, Math.round((Date.parse(pass.created_at) - Date.parse(start.created_at)) / 60000)) : undefined
-    return {
-      stepIndex, levelId: level.id, title: level.title,
-      done: completed.includes(levelKey(path.id, stepIndex, level.id)),
-      startedAt: start?.created_at, reachedAt: pass?.created_at, minutes,
-    }
-  }))
-}
+export const PATH_OPTIONS = Object.values(languages).map(p => ({ id: p.id, label: `${p.field} (${p.firstLanguage})` }))
 
 export function formatMinutes(m?: number) {
-  if (m === undefined) return '—'
+  if (m === undefined) return '–'
   if (m < 1) return 'under a minute'
   if (m < 60) return `${m} min`
   const h = Math.floor(m / 60)
@@ -96,6 +76,6 @@ export function formatMinutes(m?: number) {
 }
 
 export function formatWhen(iso?: string | null) {
-  if (!iso) return '—'
+  if (!iso) return '–'
   return new Date(iso).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
 }
