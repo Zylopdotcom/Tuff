@@ -11,7 +11,7 @@ const INDENT: Record<string, string> = { python: '    ', csharp: '    ', kotlin:
 
 // The code box: Monaco on computers; a plain text box with a row of code symbols on touch screens, for
 // answers in words, and when Monaco can't be downloaded.
-export default function CodeEditor({ value, onChange, lang, height = 340, placeholder }: Props) {
+export default function CodeEditor({ value, onChange, lang, height = TOUCH ? 240 : 340, placeholder }: Props) {
   const [failed, setFailed] = useState(false)
   const box = useRef<HTMLTextAreaElement>(null)
   const words = lang === 'text'

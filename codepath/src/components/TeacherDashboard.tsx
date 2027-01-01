@@ -132,9 +132,11 @@ function ClassPicker({ classes, selected, canAdd, teacherId, onPick, onAdded }: 
 
   return (
     <div className="cp-row" style={{ gap: '8px', marginBottom: '20px' }}>
-      <div className="cp-tabs" role="group" aria-label="Class">
-        {classes.map(c => <button key={c.id} className="cp-tab" aria-pressed={c.id === selected} onClick={() => onPick(c)}>{c.name}</button>)}
-      </div>
+      {classes.length > 0 && (
+        <div className="cp-tabs" role="group" aria-label="Class">
+          {classes.map(c => <button key={c.id} className="cp-tab" aria-pressed={c.id === selected} onClick={() => onPick(c)}>{c.name}</button>)}
+        </div>
+      )}
       {canAdd && (
         <form className="cp-row" style={{ gap: '8px', flexWrap: 'nowrap' }} onSubmit={e => { e.preventDefault(); add() }}>
           <input className="cp-field" style={{ width: '170px', padding: '6px 10px' }} aria-label="New class name" value={name} onChange={e => setName(e.target.value)} placeholder="new class name" maxLength={60} />

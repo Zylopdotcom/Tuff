@@ -22,12 +22,12 @@ const RING = 2 * Math.PI * 42
 
 function GoalRing({ xp, goal }: { xp: number; goal: number }) {
   return (
-    <svg viewBox="0 0 100 100" width="116" height="116" role="img" aria-label={`${xp} of ${goal} XP today`} style={{ flexShrink: 0 }}>
+    <svg viewBox="0 0 100 100" className="cp-ring" role="img" aria-label={`${xp} of ${goal} XP today`}>
       <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border-2)" strokeWidth="8" />
       <circle cx="50" cy="50" r="42" fill="none" stroke="var(--primary)" strokeWidth="8" strokeLinecap="round" transform="rotate(-90 50 50)"
         strokeDasharray={RING} strokeDashoffset={RING * (1 - Math.min(1, xp / goal))} style={{ transition: 'stroke-dashoffset 0.6s', opacity: xp ? 1 : 0 }} />
       <text x="50" y="50" textAnchor="middle" fill="var(--primary)" fontSize="24">{xp}</text>
-      <text x="50" y="66" textAnchor="middle" fill="var(--secondary)" fontSize="11">of {goal} XP</text>
+      <text x="50" y="67" textAnchor="middle" fill="var(--secondary)" fontSize="13">of {goal} XP</text>
     </svg>
   )
 }
@@ -62,9 +62,9 @@ export default function Home({ user, path, completed, week, fading, openAssignme
                 <span title="A streak freeze covers a day you miss. You earn one every 7 days in a row and can keep 2." style={{ color: 'var(--secondary)' }}>🧊 {freezes} freeze{freezes === 1 ? '' : 's'}</span>
               </div>
             </div>
-            <div className="cp-row" style={{ gap: '24px', alignItems: 'center' }}>
+            <div className="cp-today">
               <GoalRing xp={xp} goal={goal} />
-              <div style={{ flex: 1, minWidth: '220px' }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                   {quests.map(q => (
                     <li key={q.id} style={{ display: 'flex', gap: '10px', padding: '6px 0', fontSize: '15px', color: q.done ? '#00ff88' : 'var(--primary)' }}>
@@ -74,18 +74,18 @@ export default function Home({ user, path, completed, week, fading, openAssignme
                   ))}
                 </ul>
                 {allDone && <div style={{ color: '#00ff88', fontSize: '14px', marginTop: '4px' }}>🎉 All three done. See you tomorrow!</div>}
-                <label className="cp-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
-                  Daily goal
-                  <select className="cp-field" value={goal} onChange={e => onGoal(Number(e.target.value))} style={{ padding: '4px 8px', fontSize: '13px' }}>
-                    {GOALS.map((g, i) => <option key={g} value={g}>{g} XP · {['easy', 'regular', 'serious'][i]}</option>)}
-                  </select>
-                </label>
               </div>
             </div>
             <div className="cp-row" style={{ marginTop: '18px' }}>
               {next && <a className="cp-btn primary" {...linkTo(levelUrl(next.stepIndex, next.level.id))}>{progress.doneLevels ? 'CONTINUE' : 'START'}: {next.level.title.toUpperCase()} →</a>}
               {completed.length > 0 && <a className={`cp-btn ${next ? '' : 'primary'}`} {...linkTo('/practice')}>PRACTISE</a>}
               {!next && <a className="cp-btn" {...linkTo('/interview')}>MOCK INTERVIEW</a>}
+              <label className="cp-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
+                Daily goal
+                <select className="cp-field" value={goal} onChange={e => onGoal(Number(e.target.value))} style={{ padding: '4px 8px', fontSize: '13px' }}>
+                  {GOALS.map((g, i) => <option key={g} value={g}>{g} XP · {['easy', 'regular', 'serious'][i]}</option>)}
+                </select>
+              </label>
             </div>
           </section>
 

@@ -34,7 +34,7 @@ export function Message({ kind, children }: { kind: 'error' | 'info'; children: 
 }
 
 // "Continue with Google", shown only once Google sign-in is switched on in Supabase.
-// It leaves the page and comes back signed in; Main then finishes the signup.
+// It leaves the page and comes back signed in; AccountApp then finishes the signup.
 export function GoogleButton({ onError, beforeRedirect }: { onError: (msg: string) => void; beforeRedirect?: () => void }) {
   const [enabled, setEnabled] = useState(false)
   useEffect(() => {

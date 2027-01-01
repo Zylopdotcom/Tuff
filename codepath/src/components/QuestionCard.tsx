@@ -3,6 +3,14 @@ import type { ShownQuestion } from '../lib/lessons'
 
 type Props = { shown: ShownQuestion; label: string; nextLabel: string; onAnswer: (correct: boolean) => void; onNext: () => void }
 
+// A question about code has the code under a blank line, or above its last line.
+function splitCode(text: string) {
+  const [first, second] = text.split('\n\n')
+  if (second) return { ask: first, code: second }
+  const lines = text.split('\n')
+  return { ask: lines.pop()!, code: lines.join('\n') }
+}
+
 // One multiple choice question: pick an answer, see why it is right or wrong, go on.
 // Give it a new key for every question.
 export default function QuestionCard({ shown, label, nextLabel, onAnswer, onNext }: Props) {
@@ -10,6 +18,7 @@ export default function QuestionCard({ shown, label, nextLabel, onAnswer, onNext
   const next = useRef<HTMLButtonElement>(null)
   const answered = chosen !== null
   const right = chosen === shown.correct
+  const { ask, code } = splitCode(shown.question.q)
 
   useEffect(() => { if (answered) next.current?.focus() }, [answered])
 
@@ -22,7 +31,8 @@ export default function QuestionCard({ shown, label, nextLabel, onAnswer, onNext
   return (
     <div className="cp-lesson" style={{ gap: '12px' }}>
       <div className="cp-kicker" style={{ margin: 0 }}>{label}</div>
-      <h2 dir="auto" style={{ color: 'var(--primary)', fontSize: '18px', fontWeight: 'normal', lineHeight: 1.6, margin: '0 0 6px', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{shown.question.q}</h2>
+      <h2 dir="auto" style={{ color: 'var(--primary)', fontSize: '18px', fontWeight: 'normal', lineHeight: 1.6, margin: 0, overflowWrap: 'anywhere' }}>{ask}</h2>
+      {code && <pre className="cp-code" dir="ltr" style={{ margin: 0 }}>{code}</pre>}
       {shown.options.map((option, i) => {
         const state = !answered ? '' : i === shown.correct ? 'right' : i === chosen ? 'wrong' : ''
         return (

@@ -80,7 +80,7 @@ export default function LevelCode({ context, code, starter, onCode, log, onPasse
         {feedback && <div className="cp-note warn"><div style={{ letterSpacing: '1.5px', marginBottom: '4px' }}>NOT YET. CHANGE YOUR {words ? 'ANSWER' : 'CODE'} AND SUBMIT AGAIN</div><RichText text={feedback} /></div>}
       </div>
 
-      <CodeEditor lang={editor} value={code} onChange={onCode} height={words ? 240 : 340}
+      <CodeEditor lang={editor} value={code} onChange={onCode} height={words ? 240 : undefined}
         placeholder={words ? 'Write your answer in your own words. If you did this outside CodePath, say what you did and what happened.' : undefined} />
       <RunPanel code={code} lang={editor}
         onResult={(latest, isNew) => {

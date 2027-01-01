@@ -73,8 +73,8 @@ export default function AccountApp() {
       try {
         let profile = await loadProfile(id)
         if (!profile) {
-          const pending = takePending()
-          if (pending?.language) profile = await createProfile(session, pending.language, pending.username, pending.role ?? 'learner')
+          const pending = takePending(session)
+          if (pending) profile = await createProfile(session, pending.language, pending.username, pending.role ?? 'learner')
         }
         if (loadedFor.current.id === id) setAuth({ status: 'in', session, user: profile })
       } catch (e) {
@@ -123,7 +123,7 @@ export default function AccountApp() {
   }
 
   async function logout() {
-    await supabase.auth.signOut()
+    await supabase.auth.signOut({ scope: 'local' }) // this device only; other devices stay logged in
     navigate('/')
   }
 

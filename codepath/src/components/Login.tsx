@@ -29,7 +29,7 @@ export default function Login({ initialError = '' }: { initialError?: string }) 
       setError(friendlyAuthError(loginError.message))
       setCanResend(/not confirmed/i.test(loginError.message))
     }
-    // On success, Main notices the sign-in and opens the page that was asked for.
+    // On success, AccountApp notices the sign-in and opens the page that was asked for.
   }
 
   async function handleResend() {

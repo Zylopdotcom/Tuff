@@ -104,7 +104,7 @@ export default function ClassChat({ classId, className, userId, canModerate = fa
     setSending(false)
     if (sendError) { setError('Your message was not sent. Try again.'); return false }
     setMessages(prev => merge(prev, [data as Message]))
-    setPicker(null)
+    if (m.kind !== 'text') setPicker(null)
     return true
   }
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { EDITOR_NAMES, type Language } from '../data/languages'
 import { shortDate } from '../lib/dates'
-import { preloadEditor } from '../lib/editor'
+import { preloadEditor, TOUCH } from '../lib/editor'
 import { playgroundPrompt } from '../lib/levelAI'
 import { type Run, preloadPython } from '../lib/runner'
 import { LIMITS, PLAY_LANGUAGES, type PlayLanguage, type Snippet, deleteSnippet, mySnippets, saveSnippet } from '../lib/snippets'
@@ -85,7 +85,7 @@ export default function Playground({ userId, path }: { userId: string; path: Lan
   return (
     <div className="cp-grid-side">
       <div className="cp-stack" style={{ gap: '14px' }}>
-        <div className="cp-row" style={{ justifyContent: 'space-between' }}>
+        <div className="cp-row" style={{ justifyContent: 'space-between', gap: '8px' }}>
           <div className="cp-tabs" role="group" aria-label="Language">
             {PLAY_LANGUAGES.map(l => (
               <button key={l} className="cp-tab" aria-pressed={lang === l}
@@ -94,7 +94,7 @@ export default function Playground({ userId, path }: { userId: string; path: Lan
           </div>
           <button className="cp-btn small" onClick={() => sure() && show(lang, STARTERS[lang], null)}>NEW</button>
         </div>
-        <CodeEditor key={`${lang}:${open?.id ?? ''}`} lang={lang} value={code} onChange={c => edit(c)} height={380} />
+        <CodeEditor key={`${lang}:${open?.id ?? ''}`} lang={lang} value={code} onChange={c => edit(c)} height={TOUCH ? undefined : 380} />
         <RunPanel key={lang} code={code} lang={lang} onResult={setRun} onExplainError={text => chat.current?.ask(`What does this error mean, and how do I fix it?\n${text}`)} />
         <form className="cp-row" onSubmit={e => { e.preventDefault(); save() }}>
           <input className="cp-field" style={{ flex: 1, minWidth: '180px' }} value={title} maxLength={LIMITS.title} onChange={e => setTitle(e.target.value)} placeholder="name this snippet..." aria-label="Snippet name" />

@@ -31,7 +31,7 @@ export default function Stats({ user, path, completed, week, answers }: Props) {
   const tiles = [
     ['LEVEL', String(level.level), `${level.title} · ${level.into}/${level.needed} XP to the next`],
     ['XP', (user.xp ?? 0).toLocaleString('en'), 'in total'],
-    ['STREAK', String(user.streak ?? 0), 'days in a row'],
+    ['STREAK', String(user.streak ?? 0), user.streak === 1 ? 'day in a row' : 'days in a row'],
     ['LEVELS DONE', `${progress.doneLevels}/${progress.totalLevels}`, `${progress.completedSteps} of ${path.steps.length} steps`],
   ]
 

@@ -196,7 +196,7 @@ function Password() {
     <section className="cp-card cp-stack">
       <h2 className="cp-kicker" style={{ fontWeight: 'normal', margin: 0 }}>[ PASSWORD ]</h2>
       <form onSubmit={save} className="cp-row">
-        <input className="cp-field" style={{ flex: 1 }} type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={`new password, at least ${MIN_PASSWORD} characters`} aria-label="New password" />
+        <input className="cp-field" style={{ flex: '1 1 290px' }} type="password" autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={`new password, at least ${MIN_PASSWORD} characters`} aria-label="New password" />
         <button className="cp-btn" disabled={busy || !password}>{busy ? 'SAVING...' : 'CHANGE PASSWORD'}</button>
       </form>
       <Note message={message} />

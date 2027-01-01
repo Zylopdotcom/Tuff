@@ -40,18 +40,23 @@ export default function Signup({ language, role = 'learner' }: Props) {
     const { data, error: signUpError } = await supabase.auth.signUp({
       email: email.trim(),
       password,
-      options: { data: { username: username.trim() }, emailRedirectTo: window.location.origin },
+      options: { data: { username: username.trim(), language, role }, emailRedirectTo: window.location.origin },
     })
     setLoading(false)
     if (signUpError) {
       setError(friendlyAuthError(signUpError.message))
       return
     }
+    if (data.user?.identities?.length === 0) {
+      // Supabase answers like this, and sends no email, when the address already has an account.
+      setError('[ ERROR ] An account with this email already exists. Log in instead.')
+      return
+    }
     if (!data.session) {
       // Email confirmation is on: the account becomes active once the link is clicked.
       setInfo(`>> Almost there! We sent a confirmation link to ${email.trim()}. Open it to activate your account.`)
     }
-    // With a session, Main notices the sign-in and creates the profile.
+    // With a session, AccountApp notices the sign-in and creates the profile.
   }
 
   return (

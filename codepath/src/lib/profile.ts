@@ -30,8 +30,8 @@ export function loginEmail(identifier: string) {
   return id.includes('@') ? id : `${id}@${STUDENT_EMAIL_DOMAIN}`
 }
 
-// Signup can leave the page (Google sign-in, or confirming the email), so the chosen
-// path and username are kept here until the profile is created.
+// Signup can leave the page (Google sign-in, or confirming the email), so the chosen path, username
+// and role are kept here until the profile is created.
 const PENDING_KEY = 'codepath_pending_signup'
 type Pending = { language: string; username?: string; role?: 'learner' | 'teacher' }
 
@@ -39,14 +39,16 @@ export function savePending(p: Pending) {
   try { localStorage.setItem(PENDING_KEY, JSON.stringify(p)) } catch { /* storage unavailable */ }
 }
 
-export function takePending(): Pending | null {
+// What was chosen at signup. The account holds a copy too, for people who open the confirmation
+// email on another device.
+export function takePending(session: Session): Pending | null {
   try {
-    const raw = localStorage.getItem(PENDING_KEY)
+    const kept = JSON.parse(localStorage.getItem(PENDING_KEY) ?? 'null') as Pending | null
     localStorage.removeItem(PENDING_KEY)
-    return raw ? JSON.parse(raw) : null
-  } catch {
-    return null
-  }
+    if (kept?.language) return kept
+  } catch { /* storage unavailable */ }
+  const { language, role } = session.user.user_metadata ?? {}
+  return language ? { language: String(language), role: role === 'teacher' ? 'teacher' : 'learner' } : null
 }
 
 export async function loadProfile(userId: string): Promise<User | null> {

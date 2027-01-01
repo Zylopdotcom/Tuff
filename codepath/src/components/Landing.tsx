@@ -117,7 +117,7 @@ export default function Landing() {
         <section className="ld-section" id="features">
           <div className="ld-kicker">[ FEATURES ]</div>
           <h2>Everything a beginner needs, in one place</h2>
-          <div className="ld-grid">
+          <div className="ld-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(min(300px, 100%), 1fr))' }}>
             {FEATURES.map(([icon, title, text]) => (
               <div className="ld-card" key={title}><span aria-hidden="true" style={{ fontSize: '20px' }}>{icon}</span><h3>{title}</h3><p>{text}</p></div>
             ))}

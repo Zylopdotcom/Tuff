@@ -94,7 +94,8 @@ export default function LevelView({ path, stepIndex, levelIndex, userId, complet
   const context: LevelContext | undefined = lesson && { path, stepIndex, level, lesson, editor, completed }
 
   return (
-    <div>
+    // The space at the end keeps the last buttons clear of the floating ASK EDUBOT button.
+    <div style={{ paddingBottom: '48px' }}>
       <div style={{ marginBottom: '22px' }}>
         <a {...linkTo(stepUrl(stepIndex))} className="cp-muted" style={{ display: 'inline-block', padding: '4px 0', marginBottom: '8px' }}>← Step {stepIndex + 1}: {step.name}</a>
         <div className="cp-row" style={{ justifyContent: 'space-between' }}>
@@ -130,7 +131,7 @@ export default function LevelView({ path, stepIndex, levelIndex, userId, complet
               <div role="status" className="cp-muted">
                 {saving === 'saving' ? 'Saving your progress...' : saving === 'failed'
                   ? <span style={{ color: '#ff6b6b' }}>Your progress could not be saved. <button className="cp-btn small" style={{ marginLeft: '8px' }} onClick={() => save(result)}>SAVE AGAIN</button></span>
-                  : next?.stepIndex !== stepIndex ? 'Your certificate is ready in Stats.' : ''}
+                  : next?.stepIndex !== stepIndex && <>Your certificate is ready in <a {...linkTo('/stats')}>your stats</a>.</>}
               </div>
               <div className="cp-row">
                 {next ? <a className="cp-btn primary" {...linkTo(levelUrl(next.stepIndex, next.level.id))}>NEXT: {next.level.title.toUpperCase()} →</a>
