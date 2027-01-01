@@ -24,7 +24,8 @@ export default function HeroDemo() {
     if (!on) return
     const [next, wait] = after(now)
     // Scrolled past (Landing marks what is off the screen): stay at this moment and look again later.
-    const timer = setTimeout(() => setNow(box.current?.closest('[data-away]') ? { ...now } : next), wait)
+    const away = box.current?.closest('[data-away]')
+    const timer = setTimeout(() => setNow(away ? { ...now } : next), away ? 500 : wait)
     return () => clearTimeout(timer)
   }, [now, on])
 

@@ -64,7 +64,7 @@ export default function Landing() {
       <style>{`
         .ld { background:#050d12; min-height:100vh; font-family:'Share Tech Mono',monospace; color:#00fff7; overflow-x:hidden; }
         html:has(.ld) { scroll-behavior:smooth; }
-        .ld-rain { position:absolute; top:0; font-size:13px; line-height:1.5; white-space:pre; color:transparent; background:linear-gradient(transparent, #00fff726 75%, #00fff755) text; animation:ld-fall linear infinite; }
+        .ld-rain { position:absolute; top:0; font-size:13px; line-height:1.5; white-space:pre; color:transparent; background:linear-gradient(transparent, #00fff726 75%, #00fff755); -webkit-background-clip:text; background-clip:text; animation:ld-fall linear infinite; }
         @keyframes ld-fall { 0%{transform:translateY(-100%);opacity:1} 70%{opacity:1} 100%{transform:translateY(105vh);opacity:0} }
         @keyframes ld-flicker { 0%,100%{opacity:1} 92%{opacity:.95} 93%{opacity:.6} 94%{opacity:1} }
         .ld-wrap { position:relative; max-width:1180px; margin:0 auto; padding:0 32px; }
@@ -95,7 +95,7 @@ export default function Landing() {
         .ld-top { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; min-height:56px; }
         .ld-icon { display:inline-block; font-size:24px; line-height:1; }
         [data-still] .ld-rain { display:none; }
-        [data-away] :is(svg *, .ld-icon, .ld-builds div, .cp-shine::after) { animation-play-state:paused !important; }
+        [data-away] :is(svg *, .ld-icon, .ld-builds div), [data-away] .cp-shine::after { animation-play-state:paused !important; }
         /* Cards and titles come in while they scroll into view. Browsers without this just show them. */
         @supports (animation-timeline: view()) {
           :root:not([data-still]) .ld-section :is(h2, .ld-kicker, .ld-card) { animation:ld-in linear backwards; animation-timeline:view(); animation-range:entry calc(var(--i, 0) * 14%) entry calc(85% + var(--i, 0) * 25%); }
