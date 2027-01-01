@@ -4,9 +4,11 @@ import './index.css'
 import App from './App'
 import ErrorBoundary from './components/ErrorBoundary'
 import { ThemeProvider } from './lib/ThemeContext'
+import { applyMotion } from './lib/motion'
 import { applyTheme, savedThemeId } from './lib/themes'
 
 applyTheme(savedThemeId()) // before the first paint, so the colors never flash
+applyMotion()
 
 // After a new version is published, a page opened before it can ask for files that no longer exist.
 // Reloading once gets the new version.

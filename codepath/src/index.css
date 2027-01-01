@@ -90,10 +90,9 @@ a { color: inherit; }
 .cp-input::placeholder { color: #5f9fb5; }
 .cp-link { background: none; border: none; padding: 4px 0; color: #66b8ff; font-family: 'Share Tech Mono', monospace; font-size: 13px; letter-spacing: 1px; cursor: pointer; text-decoration: underline; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
-}
-/* Chat stickers (components/Sticker.tsx). Animations stop for people who prefer reduced motion. */
+/* Less motion, asked for by the system or chosen on the site (lib/motion.ts). */
+:root[data-still], :root[data-still] *, :root[data-still] *::before, :root[data-still] *::after { animation-duration: 0.01ms !important; animation-delay: 0s !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+/* Chat stickers (components/Sticker.tsx). */
 .cps-bob, .cps-pop, .cps-wiggle, .cps-beat, .cps-shake, .cps-rise, .cps-twinkle, .cps-speed { transform-box: fill-box; transform-origin: center; }
 .cps-flicker { transform-box: fill-box; transform-origin: 50% 100%; animation: cps-flicker 0.9s ease-in-out infinite; }
 .cps-bob { animation: cps-bob 1.8s ease-in-out infinite; }
@@ -256,3 +255,64 @@ a { color: inherit; }
 
 .cp-form label { display: block; color: var(--secondary); font-size: 13px; margin-top: 14px; }
 .cp-form label .cp-field { display: block; width: 100%; margin-top: 5px; resize: vertical; line-height: 1.6; }
+
+/* ---------- Motion used everywhere ---------- */
+@keyframes cp-pop-in { from { opacity: 0; transform: translateY(10px) scale(0.92); } 60% { transform: scale(1.02); } }
+@keyframes cp-shake { 20%, 60% { transform: translateX(-5px); } 40%, 80% { transform: translateX(5px); } }
+
+/* A light that passes over the button people should press next. */
+.cp-shine { position: relative; overflow: hidden; }
+.cp-shine::after { content: ''; position: absolute; inset: 0; background: linear-gradient(105deg, transparent 35%, #ffffff40 50%, transparent 65%); animation: cp-shine 3.4s ease-in-out infinite; pointer-events: none; }
+:root[data-still] .cp-shine::after { display: none; }
+@keyframes cp-shine { 0%, 35% { transform: translateX(-100%); } 75%, 100% { transform: translateX(100%); } }
+
+/* Flying code characters (components/Burst.tsx). */
+.cp-burst { --far: 110px; position: absolute; left: 50%; top: 50%; z-index: 5; pointer-events: none; }
+.cp-burst.big { --far: 62vmin; position: fixed; inset: 0; z-index: 70; overflow: hidden; }
+.cp-burst i { position: absolute; left: 50%; top: 42%; opacity: 0; font: normal 15px/1 'Share Tech Mono', monospace; white-space: nowrap; animation: cp-burst 1.2s cubic-bezier(0.15, 0.7, 0.4, 1); }
+.cp-burst.big i { font-size: 22px; animation-duration: 2.2s; }
+:root[data-still] .cp-burst { display: none; }
+@keyframes cp-burst {
+  0% { opacity: 1; transform: translate(-50%, -50%) scale(0.2); }
+  55% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(-50% + var(--x) * var(--far)), calc(-50% + var(--y) * var(--far) + var(--far) * 0.35)) rotate(var(--turn)); }
+}
+
+/* ---------- EduBot's face (components/EduBot.tsx) ---------- */
+/* Each looping animation makes the browser redraw now and then, so there are only a few per picture. */
+.bot { overflow: visible; flex-shrink: 0; filter: drop-shadow(0 0 6px color-mix(in srgb, currentColor 35%, transparent)); }
+.bot * { transform-box: fill-box; transform-origin: center; }
+.bot-body { animation: bot-float 3.2s ease-in-out infinite; }
+.bot-lamp { animation: cps-twinkle 2s ease-in-out infinite; }
+.bot-eyes { animation: bot-eyes 7s ease-in-out infinite; }
+.bot.thinking .bot-eyes { animation: bot-think 2.4s ease-in-out infinite; }
+.bot.thinking .bot-lamp { animation-duration: 0.7s; }
+.bot.happy .bot-body { animation: bot-hop 0.9s ease-in-out infinite; }
+.bot.happy .bot-eyes, .bot.oops .bot-eyes { animation: none; }
+.bot.oops .bot-body { animation: cp-shake 0.5s ease-in-out; }
+@keyframes bot-float { 50% { transform: translateY(-5px); } }
+@keyframes bot-eyes { 0%, 24%, 28%, 42%, 68%, 84%, 88%, 100% { transform: none; } 26%, 86% { transform: scaleY(0.1); } 47%, 53% { transform: translateX(-6px); } 58%, 64% { transform: translateX(6px); } }
+@keyframes bot-think { 0%, 100% { transform: translate(-5px, -1px); } 50% { transform: translate(3px, -3px); } }
+@keyframes bot-hop { 0%, 100% { transform: scale(1.05, 0.95); } 45% { transform: translateY(-9px) scale(0.98, 1.03); } }
+
+/* ---------- Path pictures (components/PathIcon.tsx) ---------- */
+.pi { overflow: visible; filter: drop-shadow(0 0 5px color-mix(in srgb, currentColor 40%, transparent)); }
+.pi * { transform-box: fill-box; transform-origin: center; }
+.pi-grow { animation: pi-grow 4.5s ease-out infinite; transform-origin: left; }
+.pi-bars { animation: pi-bars 3s ease-in-out infinite; transform-origin: bottom; }
+.pi-press { animation: pi-press 4.5s infinite; }
+.pi-mouse { animation: pi-mouse 4.5s ease-in-out infinite; }
+.pi-node { animation: pi-node 2s ease-in-out infinite; }
+.pi-ring { animation: pi-ring 1.8s ease-out infinite; }
+.pi-jump { animation: pi-jump 1.9s linear infinite; }
+.pi-block { animation: pi-block 1.9s linear infinite; }
+.pi-scan { animation: pi-scan 2.6s ease-in-out infinite; }
+@keyframes pi-grow { 0% { transform: scaleX(0); } 18%, 92% { transform: none; opacity: 1; } 100% { opacity: 0; } }
+@keyframes pi-bars { 50% { transform: scaleY(0.55); } }
+@keyframes pi-press { 0%, 58%, 68%, 100% { transform: none; } 62% { transform: scale(0.85); } }
+@keyframes pi-mouse { 0%, 20% { transform: translate(30px, 8px); } 50%, 75% { transform: none; } 100% { transform: translate(30px, 8px); } }
+@keyframes pi-node { 0%, 60%, 100% { transform: scale(0.75); opacity: 0.6; } 25% { transform: scale(1.1); opacity: 1; } }
+@keyframes pi-ring { from { transform: scale(0.3); opacity: 1; } to { transform: scale(1.8); opacity: 0; } }
+@keyframes pi-jump { 0%, 22%, 68%, 100% { transform: none; } 45% { transform: translateY(-17px) rotate(90deg); } }
+@keyframes pi-block { 0% { transform: translateX(34px); opacity: 0; } 12% { opacity: 1; } 88% { opacity: 1; } 100% { transform: translateX(-42px); opacity: 0; } }
+@keyframes pi-scan { 0%, 100% { transform: translateY(-18px); opacity: 0; } 20%, 80% { opacity: 0.9; } 50% { transform: translateY(18px); } }
