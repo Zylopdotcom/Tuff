@@ -2,9 +2,10 @@
 // editor, and EduBot checks each submission against the assignment's checks.
 import { supabase } from './supabase'
 import type { User } from './profile'
-import type { Language } from '../data/languages'
+import { EDITOR_NAMES, type Language } from '../data/languages'
 import { levelKey } from './progress'
-import { clip, parseJson, type ChatMessage } from './ai'
+import { parseJson, type ChatMessage } from './ai'
+import { clip } from './text'
 
 export type Assignment = {
   id: string
@@ -49,11 +50,6 @@ const EDITORS: Record<string, string[]> = {
   cpp: ['cpp'],
 }
 export const editorsFor = (pathId: string) => EDITORS[pathId] ?? ['javascript']
-
-export const EDITOR_NAMES: Record<string, string> = {
-  javascript: 'JavaScript', html: 'HTML & CSS', python: 'Python', shell: 'Bash (Linux shell)',
-  swift: 'Swift', csharp: 'C#', kotlin: 'Kotlin', cpp: 'C++',
-}
 
 // ---------- Database ----------
 

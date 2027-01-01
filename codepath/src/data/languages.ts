@@ -1,12 +1,23 @@
+// What a challenge is answered in. 'react' and 'node' are JavaScript: React runs in the preview,
+// while Node.js needs a computer. 'text' is for answers in words and for work done outside the browser.
+export type EditorKind = 'html' | 'javascript' | 'react' | 'node' | 'python' | 'shell' | 'swift' | 'csharp' | 'kotlin' | 'cpp' | 'text'
+
+export const EDITOR_NAMES: Record<string, string> = {
+  html: 'HTML & CSS', javascript: 'JavaScript', react: 'React', node: 'Node.js', python: 'Python', shell: 'Bash (Linux shell)',
+  swift: 'Swift', csharp: 'C#', kotlin: 'Kotlin', cpp: 'C++', text: 'Words',
+}
+
 export type Level = {
   id: number
   title: string
   concept: string
   challenge: string
+  editor?: EditorKind // when it differs from its step
 }
 
 export type Step = {
   name: string
+  editor?: EditorKind // when it differs from its path
   detail: string
   resources: string[]
   levels: Level[]
@@ -14,6 +25,7 @@ export type Step = {
 
 export type Language = {
   id: string
+  editor: EditorKind
   name: string
   emoji: string
   desc: string
@@ -27,6 +39,7 @@ export type Language = {
 export const languages: Record<string, Language> = {
   javascript: {
     id: 'javascript',
+    editor: 'javascript',
     name: 'JavaScript',
     emoji: '🌐',
     desc: 'The language of the web — runs in every browser, powers interactive sites and full-stack apps. Huge job market, fast visible results.',
@@ -37,6 +50,7 @@ export const languages: Record<string, Language> = {
     steps: [
       {
         name: 'HTML & CSS basics',
+        editor: 'html',
         detail: 'Build your first webpage',
         resources: ['freeCodeCamp', 'MDN Docs'],
         levels: [
@@ -57,11 +71,12 @@ export const languages: Record<string, Language> = {
           { id: 3, title: 'Functions', concept: 'Learn how to write and call functions', challenge: 'Write a function that takes two numbers and returns their sum' },
           { id: 4, title: 'If Statements', concept: 'Learn conditional logic', challenge: 'Write a function that checks if a number is positive, negative, or zero' },
           { id: 5, title: 'Loops', concept: 'Learn for and while loops', challenge: 'Write a loop that prints numbers 1 to 10' },
-          { id: 6, title: 'DOM Manipulation', concept: 'Learn how to interact with HTML using JavaScript', challenge: 'Write code that changes the text of a heading when a button is clicked' },
+          { id: 6, title: 'DOM Manipulation', concept: 'Learn how to interact with HTML using JavaScript', challenge: 'Write code that changes the text of a heading when a button is clicked', editor: 'html' },
         ]
       },
       {
         name: 'React framework',
+        editor: 'react',
         detail: 'Build dynamic UIs',
         resources: ['react.dev', 'Scrimba'],
         levels: [
@@ -74,10 +89,11 @@ export const languages: Record<string, Language> = {
       },
       {
         name: 'Node.js & backend',
+        editor: 'node',
         detail: 'APIs, databases, server logic',
         resources: ['The Odin Project'],
         levels: [
-          { id: 1, title: 'What is Node.js?', concept: 'Learn how JavaScript runs on the server', challenge: 'Create a simple Node.js script that logs Hello Server' },
+          { id: 1, title: 'What is Node.js?', concept: 'Learn how JavaScript runs on the server', challenge: 'Create a simple Node.js script that logs Hello Server', editor: 'javascript' },
           { id: 2, title: 'npm & packages', concept: 'Learn how to use npm to install packages', challenge: 'Install and use the chalk package to log colored text' },
           { id: 3, title: 'Express basics', concept: 'Learn how to create a web server with Express', challenge: 'Create an Express server with a route that returns Hello World' },
           { id: 4, title: 'REST APIs', concept: 'Learn how to build a REST API', challenge: 'Create a simple API with GET and POST routes for a list of items' },
@@ -86,10 +102,11 @@ export const languages: Record<string, Language> = {
       },
       {
         name: 'Deploy a project',
+        editor: 'text',
         detail: 'Portfolio piece on GitHub + Vercel',
         resources: ['Vercel', 'GitHub'],
         levels: [
-          { id: 1, title: 'Git basics', concept: 'Learn git add, commit, push', challenge: 'Initialize a git repo, make a commit, and push to GitHub' },
+          { id: 1, title: 'Git basics', concept: 'Learn git add, commit, push', challenge: 'Initialize a git repo, make a commit, and push to GitHub', editor: 'shell' },
           { id: 2, title: 'GitHub', concept: 'Learn how to use GitHub for collaboration', challenge: 'Create a repository, add a README, and push your project' },
           { id: 3, title: 'Deploy to Vercel', concept: 'Learn how to deploy a project live', challenge: 'Connect your GitHub repo to Vercel and deploy your first project' },
         ]
@@ -98,6 +115,7 @@ export const languages: Record<string, Language> = {
   },
   python: {
     id: 'python',
+    editor: 'python',
     name: 'Python',
     emoji: '🐍',
     desc: 'Clear, readable syntax perfect for data science, AI/ML, scripting, and automation. The most popular first language for a reason.',
@@ -136,7 +154,7 @@ export const languages: Record<string, Language> = {
         detail: 'Scikit-learn, basic models',
         resources: ['fast.ai', 'Coursera ML'],
         levels: [
-          { id: 1, title: 'What is ML?', concept: 'Learn the basics of machine learning', challenge: 'Explain in your own words what supervised learning is' },
+          { id: 1, title: 'What is ML?', concept: 'Learn the basics of machine learning', challenge: 'Explain in your own words what supervised learning is', editor: 'text' },
           { id: 2, title: 'Linear regression', concept: 'Learn how to predict values', challenge: 'Train a linear regression model on a simple dataset' },
           { id: 3, title: 'Classification', concept: 'Learn how to classify data', challenge: 'Train a classifier to predict if an email is spam' },
           { id: 4, title: 'Model evaluation', concept: 'Learn how to measure model performance', challenge: 'Calculate accuracy and confusion matrix for your model' },
@@ -148,19 +166,20 @@ export const languages: Record<string, Language> = {
         detail: 'Analyze a real dataset end-to-end',
         resources: ['Kaggle Datasets'],
         levels: [
-          { id: 1, title: 'Pick a dataset', concept: 'Learn where to find real datasets', challenge: 'Find and download a dataset from Kaggle on a topic you like' },
+          { id: 1, title: 'Pick a dataset', concept: 'Learn where to find real datasets', challenge: 'Find and download a dataset from Kaggle on a topic you like', editor: 'text' },
           { id: 2, title: 'Explore the data', concept: 'Learn how to understand a new dataset', challenge: 'Write code to show shape, columns, and basic stats of your dataset' },
           { id: 3, title: 'Visualize it', concept: 'Create charts to find patterns', challenge: 'Create 3 charts that reveal something interesting about your data' },
-          { id: 4, title: 'Draw conclusions', concept: 'Learn how to tell a story with data', challenge: 'Write 3 insights you discovered from your dataset' },
-          { id: 5, title: 'Present it', concept: 'Package your analysis for sharing', challenge: 'Create a Jupyter notebook that walks through your full analysis' },
+          { id: 4, title: 'Draw conclusions', concept: 'Learn how to tell a story with data', challenge: 'Write 3 insights you discovered from your dataset', editor: 'text' },
+          { id: 5, title: 'Present it', concept: 'Package your analysis for sharing', challenge: 'Create a Jupyter notebook that walks through your full analysis', editor: 'text' },
         ]
       },
       {
         name: 'Share on GitHub',
+        editor: 'text',
         detail: 'Jupyter notebooks + README',
         resources: ['GitHub Docs'],
         levels: [
-          { id: 1, title: 'Git for Python', concept: 'Learn how to version control Python projects', challenge: 'Create a .gitignore for Python and push your project to GitHub' },
+          { id: 1, title: 'Git for Python', concept: 'Learn how to version control Python projects', challenge: 'Create a .gitignore for Python and push your project to GitHub', editor: 'shell' },
           { id: 2, title: 'Write a README', concept: 'Learn how to document your project', challenge: 'Write a README with project description, setup, and usage' },
           { id: 3, title: 'Share your work', concept: 'Learn how to showcase your project', challenge: 'Add your GitHub project link to your LinkedIn or portfolio' },
         ]
@@ -169,6 +188,7 @@ export const languages: Record<string, Language> = {
   },
   swift: {
     id: 'swift',
+    editor: 'swift',
     name: 'Swift',
     emoji: '📱',
     desc: "Apple's modern language for iOS and macOS apps. Clean syntax, powerful tooling with Xcode, and direct path to the App Store.",
@@ -213,6 +233,7 @@ export const languages: Record<string, Language> = {
       },
       {
         name: 'Publish to TestFlight',
+        editor: 'text',
         detail: 'Real device testing',
         resources: ['Apple Developer Docs'],
         levels: [
@@ -223,6 +244,7 @@ export const languages: Record<string, Language> = {
       },
       {
         name: 'App Store launch',
+        editor: 'text',
         detail: 'Portfolio + first users',
         resources: ['App Store Connect'],
         levels: [
@@ -235,6 +257,7 @@ export const languages: Record<string, Language> = {
   },
   csharp: {
     id: 'csharp',
+    editor: 'csharp',
     name: 'C# / Unity',
     emoji: '🎮',
     desc: 'The go-to for game dev with Unity. Also widely used for enterprise software. Structured, powerful, great job market in gaming.',
@@ -261,11 +284,11 @@ export const languages: Record<string, Language> = {
         detail: 'GameObjects, scenes, physics',
         resources: ['Unity Learn', 'Brackeys YouTube'],
         levels: [
-          { id: 1, title: 'Unity interface', concept: 'Learn the Unity editor layout and panels', challenge: 'Create a new Unity project and identify the Scene, Game, Hierarchy, and Inspector panels' },
-          { id: 2, title: 'GameObjects', concept: 'Learn what GameObjects are and how to use them', challenge: 'Create a cube, sphere, and plane in your scene' },
-          { id: 3, title: 'Components', concept: 'Learn how components add behavior to GameObjects', challenge: 'Add a Rigidbody component to your cube and watch it fall' },
+          { id: 1, title: 'Unity interface', concept: 'Learn the Unity editor layout and panels', challenge: 'Create a new Unity project and identify the Scene, Game, Hierarchy, and Inspector panels', editor: 'text' },
+          { id: 2, title: 'GameObjects', concept: 'Learn what GameObjects are and how to use them', challenge: 'Create a cube, sphere, and plane in your scene', editor: 'text' },
+          { id: 3, title: 'Components', concept: 'Learn how components add behavior to GameObjects', challenge: 'Add a Rigidbody component to your cube and watch it fall', editor: 'text' },
           { id: 4, title: 'Scripting', concept: 'Learn how to attach C# scripts to GameObjects', challenge: 'Write a script that moves a cube forward when you press the arrow key' },
-          { id: 5, title: 'Physics', concept: 'Learn Unity physics and collisions', challenge: 'Set up a scene where a ball rolls down a ramp and hits a wall' },
+          { id: 5, title: 'Physics', concept: 'Learn Unity physics and collisions', challenge: 'Set up a scene where a ball rolls down a ramp and hits a wall', editor: 'text' },
         ]
       },
       {
@@ -273,7 +296,7 @@ export const languages: Record<string, Language> = {
         detail: 'Platformer or top-down shooter',
         resources: ['Unity Tutorials'],
         levels: [
-          { id: 1, title: 'Scene setup', concept: 'Learn how to set up a 2D scene in Unity', challenge: 'Create a 2D project with a ground platform and a player sprite' },
+          { id: 1, title: 'Scene setup', concept: 'Learn how to set up a 2D scene in Unity', challenge: 'Create a 2D project with a ground platform and a player sprite', editor: 'text' },
           { id: 2, title: 'Player movement', concept: 'Learn how to move a 2D character', challenge: 'Write a script that moves your player left and right with arrow keys' },
           { id: 3, title: 'Jumping', concept: 'Learn how to add jumping with physics', challenge: 'Add jumping to your player with a Rigidbody2D and ground check' },
           { id: 4, title: 'Enemies', concept: 'Learn how to create basic enemy behavior', challenge: 'Create an enemy that moves back and forth on a platform' },
@@ -285,7 +308,7 @@ export const languages: Record<string, Language> = {
         detail: 'Audio, UI, particles',
         resources: ['Game Dev TV'],
         levels: [
-          { id: 1, title: 'Level design', concept: 'Learn principles of good level design', challenge: 'Design and build a complete level with a start and end point' },
+          { id: 1, title: 'Level design', concept: 'Learn principles of good level design', challenge: 'Design and build a complete level with a start and end point', editor: 'text' },
           { id: 2, title: 'Audio', concept: 'Learn how to add sound effects and music', challenge: 'Add a jump sound effect and background music to your game' },
           { id: 3, title: 'Particles', concept: 'Learn how to use Unity particle systems', challenge: 'Add a particle explosion effect when an enemy is defeated' },
           { id: 4, title: 'Game feel', concept: 'Learn screen shake, animation, and juice', challenge: 'Add screen shake when the player takes damage' },
@@ -293,6 +316,7 @@ export const languages: Record<string, Language> = {
       },
       {
         name: 'Publish on itch.io',
+        editor: 'text',
         detail: 'Share your game with the world',
         resources: ['itch.io'],
         levels: [
@@ -305,6 +329,7 @@ export const languages: Record<string, Language> = {
   },
   kotlin: {
     id: 'kotlin',
+    editor: 'kotlin',
     name: 'Kotlin / Android',
     emoji: '🤖',
     desc: "Google's recommended language for Android apps. Modern, concise, and it runs on the phones most of the world uses. You only need a normal laptop to start.",
@@ -331,7 +356,7 @@ export const languages: Record<string, Language> = {
         detail: 'Jetpack Compose basics',
         resources: ['Android Basics with Compose', 'developer.android.com'],
         levels: [
-          { id: 1, title: 'Android Studio setup', concept: 'Learn the tool used to build Android apps', challenge: 'Create a new project and run it on the emulator' },
+          { id: 1, title: 'Android Studio setup', concept: 'Learn the tool used to build Android apps', challenge: 'Create a new project and run it on the emulator', editor: 'text' },
           { id: 2, title: 'Composables', concept: 'Learn how screens are built from small functions', challenge: 'Show a greeting with your name on screen' },
           { id: 3, title: 'Layouts', concept: 'Learn Column, Row and Box', challenge: 'Build a profile card with a picture, name, and short bio' },
           { id: 4, title: 'Buttons & state', concept: 'Learn how the screen reacts to taps', challenge: 'Build a counter that goes up each time a button is tapped' },
@@ -354,14 +379,15 @@ export const languages: Record<string, Language> = {
         detail: 'A complete app from idea to finish',
         resources: ['Material Design', 'GitHub'],
         levels: [
-          { id: 1, title: 'Plan the app', concept: 'Learn how to turn an idea into screens and features', challenge: 'Sketch the screens for a notes or habit tracker app' },
+          { id: 1, title: 'Plan the app', concept: 'Learn how to turn an idea into screens and features', challenge: 'Sketch the screens for a notes or habit tracker app', editor: 'text' },
           { id: 2, title: 'Build the core feature', concept: 'Learn to build the main feature first', challenge: 'Make adding, editing and deleting items work' },
           { id: 3, title: 'Polish the design', concept: 'Learn Material Design themes and spacing', challenge: 'Add a color theme, icons, and a dark mode' },
-          { id: 4, title: 'Test on a real phone', concept: 'Learn how to run your app on a device', challenge: 'Install your app on an Android phone and fix what feels wrong' },
+          { id: 4, title: 'Test on a real phone', concept: 'Learn how to run your app on a device', challenge: 'Install your app on an Android phone and fix what feels wrong', editor: 'text' },
         ]
       },
       {
         name: 'Publish on Google Play',
+        editor: 'text',
         detail: 'Portfolio + first users',
         resources: ['Google Play Console', 'GitHub'],
         levels: [
@@ -374,6 +400,7 @@ export const languages: Record<string, Language> = {
   },
   cybersecurity: {
     id: 'cybersecurity',
+    editor: 'python',
     name: 'Cybersecurity',
     emoji: '🛡️',
     desc: 'Learn how systems are attacked so you can defend them. You start with Linux, networking and Python, then practice legally on labs and capture-the-flag challenges.',
@@ -384,6 +411,7 @@ export const languages: Record<string, Language> = {
     steps: [
       {
         name: 'Linux & the command line',
+        editor: 'shell',
         detail: 'Files, permissions, processes',
         resources: ['OverTheWire Bandit', 'Linux Journey'],
         levels: [
@@ -396,14 +424,15 @@ export const languages: Record<string, Language> = {
       },
       {
         name: 'Networking fundamentals',
+        editor: 'shell',
         detail: 'IP, ports, DNS, HTTP',
         resources: ['Professor Messer', 'Cisco Networking Basics'],
         levels: [
           { id: 1, title: 'How the internet works', concept: 'Learn IP addresses, routers and packets', challenge: 'Find your own IP address and trace the route to a website' },
-          { id: 2, title: 'Ports & protocols', concept: 'Learn what ports are and the common protocols', challenge: 'List which ports are used by HTTP, HTTPS, SSH and DNS' },
+          { id: 2, title: 'Ports & protocols', concept: 'Learn what ports are and the common protocols', challenge: 'List which ports are used by HTTP, HTTPS, SSH and DNS', editor: 'text' },
           { id: 3, title: 'DNS', concept: 'Learn how names turn into addresses', challenge: 'Look up the DNS records for a domain' },
           { id: 4, title: 'HTTP', concept: 'Learn requests, responses and status codes', challenge: 'Send an HTTP request from the terminal and read the headers' },
-          { id: 5, title: 'Reading traffic', concept: 'Learn how to inspect packets with Wireshark', challenge: 'Capture your own traffic and find a DNS request in it' },
+          { id: 5, title: 'Reading traffic', concept: 'Learn how to inspect packets with Wireshark', challenge: 'Capture your own traffic and find a DNS request in it', editor: 'text' },
         ]
       },
       {
@@ -423,15 +452,16 @@ export const languages: Record<string, Language> = {
         detail: 'Common attacks and defenses',
         resources: ['TryHackMe', 'OWASP Top 10'],
         levels: [
-          { id: 1, title: 'Thinking like an attacker', concept: 'Learn the CIA triad and how attacks are planned', challenge: 'List three ways a login page could be attacked and a defense for each' },
+          { id: 1, title: 'Thinking like an attacker', concept: 'Learn the CIA triad and how attacks are planned', challenge: 'List three ways a login page could be attacked and a defense for each', editor: 'text' },
           { id: 2, title: 'Web vulnerabilities', concept: 'Learn SQL injection and XSS and how to prevent them', challenge: 'Explain why a given login query is vulnerable and rewrite it safely' },
-          { id: 3, title: 'Passwords & authentication', concept: 'Learn how accounts are protected and broken', challenge: 'Explain why salting makes stolen password hashes harder to crack' },
+          { id: 3, title: 'Passwords & authentication', concept: 'Learn how accounts are protected and broken', challenge: 'Explain why salting makes stolen password hashes harder to crack', editor: 'text' },
           { id: 4, title: 'Encryption basics', concept: 'Learn symmetric and public-key encryption', challenge: 'Encrypt and decrypt a message with a key in Python' },
-          { id: 5, title: 'Law & ethics', concept: 'Learn what you are allowed to test and why permission matters', challenge: 'Write the rules you would follow before testing any system' },
+          { id: 5, title: 'Law & ethics', concept: 'Learn what you are allowed to test and why permission matters', challenge: 'Write the rules you would follow before testing any system', editor: 'text' },
         ]
       },
       {
         name: 'Practice labs & CTFs',
+        editor: 'text',
         detail: 'Hands-on, legal practice',
         resources: ['TryHackMe', 'picoCTF', 'Hack The Box'],
         levels: [
@@ -445,6 +475,7 @@ export const languages: Record<string, Language> = {
   },
   cpp: {
     id: 'cpp',
+    editor: 'cpp',
     name: 'C++',
     emoji: '⚙️',
     desc: 'The language close to the machine: robots, electronics, game engines and anything that must be fast. Harder at first, but it teaches you how computers really work.',
@@ -495,20 +526,21 @@ export const languages: Record<string, Language> = {
         levels: [
           { id: 1, title: 'Searching', concept: 'Learn linear and binary search', challenge: 'Implement binary search on a sorted vector' },
           { id: 2, title: 'Sorting', concept: 'Learn how sorting works and how to use std::sort', challenge: 'Sort a list of students by grade' },
-          { id: 3, title: 'Big-O', concept: 'Learn how to measure how fast code is', challenge: 'Explain why binary search is faster than checking every item' },
+          { id: 3, title: 'Big-O', concept: 'Learn how to measure how fast code is', challenge: 'Explain why binary search is faster than checking every item', editor: 'text' },
           { id: 4, title: 'Recursion', concept: 'Learn functions that call themselves', challenge: 'Write a recursive function for factorial' },
           { id: 5, title: 'Practice problems', concept: 'Learn how to approach a new problem', challenge: 'Solve three beginner problems on Codeforces' },
         ]
       },
       {
         name: 'Build a hardware or systems project',
+        editor: 'cpp',
         detail: 'Arduino, a small game, or a tool',
         resources: ['Arduino docs', 'GitHub'],
         levels: [
-          { id: 1, title: 'Pick a project', concept: 'Learn how to scope a first project', challenge: 'Choose between an Arduino gadget, a terminal game, or a command-line tool' },
+          { id: 1, title: 'Pick a project', concept: 'Learn how to scope a first project', challenge: 'Choose between an Arduino gadget, a terminal game, or a command-line tool', editor: 'text' },
           { id: 2, title: 'Build the core', concept: 'Learn to get the simplest version working first', challenge: 'Make the smallest working version of your project' },
           { id: 3, title: 'Organize your code', concept: 'Learn header files and splitting code into files', challenge: 'Split your project into at least two source files' },
-          { id: 4, title: 'Share on GitHub', concept: 'Learn how to present a project', challenge: 'Push your project with a README explaining how to build it' },
+          { id: 4, title: 'Share on GitHub', concept: 'Learn how to present a project', challenge: 'Push your project with a README explaining how to build it', editor: 'text' },
         ]
       },
     ],
@@ -516,13 +548,8 @@ export const languages: Record<string, Language> = {
 
 }
 
-export function recommend(goal: string, math: string): string {
-  if (goal === 'data') return 'python'
-  if (goal === 'mobile') return 'swift'
-  if (goal === 'games') return 'csharp'
-  if (math === 'high') return 'python'
-  return 'javascript'
-}
+export const editorFor = (path: Language, stepIndex: number, level: Level): EditorKind =>
+  level.editor ?? path.steps[stepIndex].editor ?? path.editor
 
 const legacyKeys: Record<string, string> = {
   JavaScript: 'javascript',

@@ -2,18 +2,18 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { resolvePath } from '../data/languages'
 import { savePending } from '../lib/profile'
-import { AuthShell, Field, Message, GoogleButton, Divider } from './AuthUi'
+import { navigate } from '../lib/router'
+import { AuthShell, Field, Message, GoogleButton } from './AuthUi'
 import { primaryButton, secondaryButton, friendlyAuthError } from '../lib/auth'
 
 type Props = {
   language: string
   role?: 'learner' | 'teacher'
-  onLogin: () => void
 }
 
 const MIN_PASSWORD = 8
 
-export default function Signup({ language, role = 'learner', onLogin }: Props) {
+export default function Signup({ language, role = 'learner' }: Props) {
   const teacher = role === 'teacher'
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -51,7 +51,7 @@ export default function Signup({ language, role = 'learner', onLogin }: Props) {
       // Email confirmation is on: the account becomes active once the link is clicked.
       setInfo(`>> Almost there! We sent a confirmation link to ${email.trim()}. Open it to activate your account.`)
     }
-    // With a session, App notices the sign-in and creates the profile.
+    // With a session, Main notices the sign-in and creates the profile.
   }
 
   return (
@@ -63,7 +63,7 @@ export default function Signup({ language, role = 'learner', onLogin }: Props) {
         : <>Path selected: <span style={{ color: '#00fff7' }}>[{resolvePath(language).field.toUpperCase()}]</span></>}
     >
       <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-        <Field label="USERNAME" placeholder="what should we call you?" value={username} onChange={e => setUsername(e.target.value)} autoComplete="nickname" />
+        <Field label="USERNAME" placeholder="what should we call you?" maxLength={40} value={username} onChange={e => setUsername(e.target.value)} autoComplete="nickname" />
         <Field label="EMAIL" placeholder="your@email.com" type="email" value={email} onChange={e => setEmail(e.target.value)} autoComplete="email" />
         <Field label="PASSWORD" placeholder={`at least ${MIN_PASSWORD} characters`} type="password" value={password} onChange={e => setPassword(e.target.value)} autoComplete="new-password" />
         {error && <Message kind="error">{error}</Message>}
@@ -72,9 +72,8 @@ export default function Signup({ language, role = 'learner', onLogin }: Props) {
           {loading ? 'CREATING...' : '[ ENTER_CODEPATH ]'}
         </button>
       </form>
-      <Divider />
       <GoogleButton onError={setError} beforeRedirect={() => savePending({ language, role })} />
-      <button onClick={onLogin} style={secondaryButton}>[ I ALREADY HAVE AN ACCOUNT ]</button>
+      <button onClick={() => navigate('/login')} style={secondaryButton}>[ I ALREADY HAVE AN ACCOUNT ]</button>
     </AuthShell>
   )
 }

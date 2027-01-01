@@ -61,3 +61,25 @@ export const themes: Record<string, Theme> = {
     font: "'Share Tech Mono', monospace",
   },
 }
+
+const THEME_KEY = 'codepath_theme'
+
+// The theme chosen last time on this device.
+export function savedThemeId() {
+  try {
+    const id = localStorage.getItem(THEME_KEY)
+    return id && themes[id] ? id : 'hacker'
+  } catch { return 'hacker' }
+}
+
+// Publishes the theme as CSS variables (used by index.css) and remembers it on this device.
+export function applyTheme(id: string) {
+  const t = themes[id] ?? themes.hacker
+  const vars: Record<string, string> = {
+    '--bg': t.bg, '--bg-2': t.bgSecondary, '--bg-3': t.bgTertiary, '--primary': t.primary, '--secondary': t.secondary,
+    '--border': t.border, '--border-2': t.borderSecondary, '--font': t.font,
+  }
+  for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value)
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', t.bg)
+  try { localStorage.setItem(THEME_KEY, t.id) } catch { /* storage unavailable */ }
+}

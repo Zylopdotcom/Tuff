@@ -1,4 +1,4 @@
-// Achievement badges. Ids are stored in users.badges, so never rename an id.
+// Achievement badges. Awarded by the database, which stores the ids in users.badges: never rename an id.
 
 export type Badge = { id: string; icon: string; name: string; how: string }
 
@@ -15,16 +15,3 @@ export const BADGES: Badge[] = [
 ]
 
 export const badgeById = (id: string) => BADGES.find(b => b.id === id)
-
-export function streakBadges(streak: number): string[] {
-  return [[3, 'streak-3'], [7, 'streak-7'], [30, 'streak-30']]
-    .filter(([days]) => streak >= (days as number))
-    .map(([, id]) => id as string)
-}
-
-export function interviewBadges(scorePercent: number): string[] {
-  const ids = ['first-interview']
-  if (scorePercent >= 70) ids.push('interview-70')
-  if (scorePercent >= 90) ids.push('interview-90')
-  return ids
-}

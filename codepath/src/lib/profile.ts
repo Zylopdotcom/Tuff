@@ -14,7 +14,8 @@ export type User = {
   badges?: string[]
   completed_levels?: string[]
   xp?: number
-  certificates?: Record<string, string> // certificate key -> ISO date earned
+  streak_freezes?: number // each one covers a missed day (earned every 7 days in a row, at most 2)
+  daily_goal?: number // XP per day: 20, 50 or 100
   role?: 'learner' | 'teacher' | 'student'
   class_id?: string | null // students only: the class their teacher put them in
 }
@@ -54,6 +55,12 @@ export async function loadProfile(userId: string): Promise<User | null> {
   return data as User | null
 }
 
+// The only columns people may change themselves; everything else is decided by the database.
+export async function saveProfile(userId: string, changes: Partial<Pick<User, 'username' | 'avatar_url' | 'language' | 'daily_goal'>>) {
+  const { error } = await supabase.from('users').update(changes).eq('id', userId)
+  if (error) throw error
+}
+
 // A friendly default name: what the user typed, else their Google name, else the start of their email.
 function defaultUsername(session: Session, typed?: string) {
   const meta = session.user.user_metadata || {}
@@ -69,4 +76,22 @@ export async function createProfile(session: Session, language: string, typedUse
     .single()
   if (error) throw error
   return data as User
+}
+
+// The last known profile, kept on this device so the dashboard can open at once while a fresh
+// copy loads. Cleared on logout.
+const CACHE_KEY = 'codepath_profile'
+
+export function cachedProfile(userId: string): User | null {
+  try {
+    const user = JSON.parse(localStorage.getItem(CACHE_KEY) ?? 'null') as User | null
+    return user?.id === userId ? user : null
+  } catch { return null }
+}
+
+export function cacheProfile(user: User | null) {
+  try {
+    if (user) localStorage.setItem(CACHE_KEY, JSON.stringify(user))
+    else localStorage.removeItem(CACHE_KEY)
+  } catch { /* storage unavailable */ }
 }

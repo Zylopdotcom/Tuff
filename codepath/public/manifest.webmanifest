@@ -1,0 +1,14 @@
+{
+  "name": "CodePath",
+  "short_name": "CodePath",
+  "description": "Find your programming path and learn to code with an AI tutor.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#050d12",
+  "theme_color": "#050d12",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

@@ -1,15 +1,11 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { loginEmail } from '../lib/profile'
-import { AuthShell, Field, Message, GoogleButton, Divider } from './AuthUi'
+import { navigate } from '../lib/router'
+import { AuthShell, Field, Message, GoogleButton } from './AuthUi'
 import { primaryButton, secondaryButton, friendlyAuthError } from '../lib/auth'
 
-type Props = {
-  initialError?: string
-  onBack: () => void
-}
-
-export default function Login({ initialError = '', onBack }: Props) {
+export default function Login({ initialError = '' }: { initialError?: string }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [loading, setLoading] = useState(false)
@@ -33,7 +29,7 @@ export default function Login({ initialError = '', onBack }: Props) {
       setError(friendlyAuthError(loginError.message))
       setCanResend(/not confirmed/i.test(loginError.message))
     }
-    // On success, App notices the sign-in and opens the dashboard.
+    // On success, Main notices the sign-in and opens the page that was asked for.
   }
 
   async function handleResend() {
@@ -81,9 +77,9 @@ export default function Login({ initialError = '', onBack }: Props) {
           {loading ? 'SCANNING...' : '[ ACCESS_CODEPATH ]'}
         </button>
       </form>
-      <Divider />
       <GoogleButton onError={setError} />
-      <button onClick={onBack} style={secondaryButton}>[ BACK ]</button>
+      <button onClick={() => navigate('/start')} style={secondaryButton}>[ NEW HERE? START WITH EDUBOT ]</button>
+      <button onClick={() => navigate('/')} className="cp-link" style={{ alignSelf: 'center' }}>Back to the home page</button>
     </AuthShell>
   )
 }

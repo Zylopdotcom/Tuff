@@ -1,220 +1,173 @@
-import { useEffect, useState, type CSSProperties } from 'react'
-import type { Theme } from '../lib/themes'
-import type { User } from '../lib/profile'
+import { Fragment, useState } from 'react'
+import { EDITOR_NAMES, languages } from '../data/languages'
+import { type Assignment, type Submission, deleteAssignment, dueLabel, isLate } from '../lib/assignments'
 import { type ClassRow, formatWhen } from '../lib/classroom'
-import { languages } from '../data/languages'
-import {
-  type Assignment, type Submission, EDITOR_NAMES, listAssignments, listSubmissions, deleteAssignment, dueLabel, isLate,
-} from '../lib/assignments'
-import AssignmentBuilder from './AssignmentBuilder'
+import type { User } from '../lib/profile'
+import { linkTo, navigate, usePath } from '../lib/router'
+import { similarWork } from '../lib/similarity'
+import AssignmentBuilder, { type BuilderRequest } from './AssignmentBuilder'
+import Redirect from './Redirect'
 import RichText from './RichText'
 
-type Props = { classRow: ClassRow; students: User[]; studentsLoaded: boolean; teacherId: string; t: Theme }
+type Work = { assignments: Assignment[]; submissions: Submission[] }
 
-type View = { kind: 'list' } | { kind: 'build' } | { kind: 'detail'; id: string }
-
-async function loadClass(classId: string) {
-  const list = await listAssignments(classId)
-  const subs = await listSubmissions(list.map(a => a.id))
-  return { list, subs }
+type Props = {
+  classRow: ClassRow
+  students: User[]
+  teacherId: string
+  work: Work
+  onChange: (update: (w: Work) => Work) => void
+  request: BuilderRequest | null // what the builder should start with, when it was opened from Insights
+  onRequestUsed: () => void
 }
 
-// A class's assignments: create them with EduBot, then follow who has passed, who needs work and who hasn't started.
-export default function TeacherAssignments({ classRow, students, studentsLoaded, teacherId, t }: Props) {
-  const [view, setView] = useState<View>({ kind: 'list' })
-  const [assignments, setAssignments] = useState<Assignment[]>([])
-  const [submissions, setSubmissions] = useState<Submission[]>([])
-  const [loaded, setLoaded] = useState(false)
-  const [error, setError] = useState('')
-  const [info, setInfo] = useState('')
-  const [openWork, setOpenWork] = useState<string | null>(null)
+// Students on the assignment's path, plus anyone who submitted before their path changed.
+const studentsFor = (a: Assignment, students: User[], subs: Submission[]) => students.filter(s => s.language === a.path || subs.some(x => x.student_id === s.id))
 
-  useEffect(() => {
-    let current = true
-    loadClass(classRow.id)
-      .then(({ list, subs }) => { if (current) { setAssignments(list); setSubmissions(subs); setLoaded(true) } })
-      .catch(() => current && setError('[ ERROR ] Could not load the assignments.'))
-    return () => { current = false }
-  }, [classRow.id])
+function statusOf(a: Assignment, sub?: Submission) {
+  if (!sub) return dueLabel(a.due_at).overdue ? { text: '✗ MISSING', color: '#ff6b6b' } : { text: '○ NOT STARTED', color: 'var(--secondary)' }
+  if (sub.passed) return { text: isLate(a, sub) ? '✓ PASSED LATE' : '✓ PASSED', color: '#00ff88' }
+  return { text: '↻ NEEDS WORK', color: '#ffb02e' }
+}
 
-  async function refresh() {
-    setError(''); setInfo('')
-    try {
-      const { list, subs } = await loadClass(classRow.id)
-      setAssignments(list); setSubmissions(subs)
-    } catch { setError('[ ERROR ] Could not load the assignments.') }
-  }
+// A class's assignments: the list, one assignment with everyone's work (/assignments/<id>), and the
+// builder (/assignments/new).
+export default function TeacherAssignments({ classRow, students, teacherId, work, onChange, request, onRequestUsed }: Props) {
+  const sub = usePath().split('/')[2]
+  const [message, setMessage] = useState<{ bad?: boolean; text: string } | null>(null)
+  const note = <div role="status">{message && <div className={`cp-note ${message.bad ? 'bad' : 'ok'}`}>{message.text}</div>}</div>
 
   async function remove(a: Assignment) {
     if (!window.confirm(`Delete "${a.title}"? Your students' submissions to it are deleted too.`)) return
-    setError(''); setInfo('')
     try {
       await deleteAssignment(a.id)
-      setAssignments(prev => prev.filter(x => x.id !== a.id))
-      setSubmissions(prev => prev.filter(s => s.assignment_id !== a.id))
-      setView({ kind: 'list' })
-      setInfo('Assignment deleted.')
-    } catch { setError('[ ERROR ] Could not delete the assignment.') }
+      onChange(w => ({ assignments: w.assignments.filter(x => x.id !== a.id), submissions: w.submissions.filter(s => s.assignment_id !== a.id) }))
+      setMessage({ text: 'Assignment deleted.' })
+      navigate('/assignments')
+    } catch { setMessage({ bad: true, text: 'The assignment could not be deleted. Try again.' }) }
   }
 
-  const button = (primary = false): CSSProperties => ({
-    background: primary ? t.border : 'transparent', border: `1px solid ${primary ? t.primary : t.secondary}`,
-    color: primary ? t.primary : t.secondary, padding: '8px 14px', fontFamily: t.font, fontSize: '11px', letterSpacing: '1px', cursor: 'pointer',
-  })
-  const label: CSSProperties = { color: t.secondary, fontSize: '10px', letterSpacing: '3px', margin: '18px 0 10px' }
-
-  // Students on the assignment's path, plus anyone who submitted before their path changed.
-  function studentsFor(a: Assignment) {
-    const subs = submissions.filter(s => s.assignment_id === a.id)
-    return students.filter(s => s.language === a.path || subs.some(x => x.student_id === s.id))
-  }
-
-  function status(a: Assignment, sub?: Submission) {
-    if (!sub) return dueLabel(a.due_at).overdue ? { text: 'MISSING', color: '#ff4444' } : { text: 'NOT STARTED', color: t.secondary }
-    if (sub.passed) return { text: isLate(a, sub) ? 'PASSED · LATE' : 'PASSED', color: '#00ff88' }
-    return { text: 'NEEDS WORK', color: '#ffb02e' }
-  }
-
-  if (view.kind === 'build') {
+  if (sub === 'new') {
     return (
-      <AssignmentBuilder
-        classRow={classRow} students={students} teacherId={teacherId} t={t}
-        onCancel={() => setView({ kind: 'list' })}
+      <AssignmentBuilder classRow={classRow} students={students} teacherId={teacherId} request={request}
         onPublished={(a, n) => {
-          setAssignments(prev => [a, ...prev])
-          setView({ kind: 'detail', id: a.id })
-          setInfo(n ? `Published. ${n} student${n === 1 ? '' : 's'} can see it now.` : 'Published. Students you add to this path will see it.')
-        }}
-      />
+          onRequestUsed()
+          onChange(w => ({ ...w, assignments: [a, ...w.assignments] }))
+          setMessage({ text: n ? `Published. ${n} student${n === 1 ? '' : 's'} can see it now.` : 'Published. Students you add to this path will see it.' })
+          navigate(`/assignments/${a.id}`, true)
+        }} />
     )
   }
 
-  const notices = (
-    <>
-      {error && <div role="alert" style={{ color: '#ff4444', fontSize: '12px', marginBottom: '12px' }}>{error}</div>}
-      {info && <div role="status" style={{ color: '#00ff88', fontSize: '12px', marginBottom: '12px' }}>{info}</div>}
-    </>
+  if (sub) {
+    const a = work.assignments.find(x => x.id === sub)
+    return a ? <Results a={a} students={students} submissions={work.submissions.filter(s => s.assignment_id === a.id)} note={note} onRemove={() => remove(a)} /> : <Redirect to="/assignments" />
+  }
+
+  return (
+    <div className="cp-stack" style={{ gap: '18px' }}>
+      <div><a className="cp-btn primary" {...linkTo('/assignments/new')}>+ NEW ASSIGNMENT WITH EDUBOT</a></div>
+      {note}
+      {!work.assignments.length && (
+        <p className="cp-say" style={{ maxWidth: '680px' }}>No assignments yet. Describe what you want and EduBot writes it for you. It knows what your students have finished, and tells you when something hasn&apos;t been taught yet.</p>
+      )}
+      <div className="cp-stack">
+        {work.assignments.map(a => {
+          const subs = work.submissions.filter(s => s.assignment_id === a.id)
+          const passed = subs.filter(s => s.passed).length
+          const due = dueLabel(a.due_at)
+          const count = { passed, needsWork: subs.length - passed, notStarted: studentsFor(a, students, subs).filter(s => !subs.some(x => x.student_id === s.id)).length }
+          return (
+            <a key={a.id} className="cp-card link" {...linkTo(`/assignments/${a.id}`)}>
+              <span className="cp-row" style={{ justifyContent: 'space-between' }}>
+                <span>
+                  <span style={{ display: 'block', fontSize: '16px' }}>{a.title}</span>
+                  <span className="cp-muted">{languages[a.path]?.field ?? a.path} · <span style={{ color: due.overdue ? '#ff6b6b' : undefined }}>{due.text}</span></span>
+                </span>
+                <span style={{ display: 'flex', gap: '14px', fontSize: '13px', flexWrap: 'wrap' }}>
+                  <span style={{ color: '#00ff88' }}>✓ {count.passed} passed</span>
+                  <span style={{ color: '#ffb02e' }}>↻ {count.needsWork} need work</span>
+                  <span className="cp-muted">○ {count.notStarted} not started</span>
+                </span>
+              </span>
+            </a>
+          )
+        })}
+      </div>
+    </div>
   )
+}
 
-  const selected = view.kind === 'detail' ? assignments.find(a => a.id === view.id) : undefined
-  if (selected) {
-    const a = selected
-    const due = dueLabel(a.due_at)
-    const rows = studentsFor(a)
-    return (
+function Results({ a, students, submissions, note, onRemove }: { a: Assignment; students: User[]; submissions: Submission[]; note: React.ReactNode; onRemove: () => void }) {
+  const [open, setOpen] = useState<string | null>(null)
+  const due = dueLabel(a.due_at)
+  const rows = studentsFor(a, students, submissions)
+  const similar = similarWork(submissions, a.starter_code)
+  const nameOf = (id: string) => students.find(s => s.id === id)?.username ?? 'another student'
+
+  return (
+    <div className="cp-stack" style={{ gap: '18px' }}>
       <div>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', marginBottom: '16px' }}>
-          <button style={button()} onClick={() => { setView({ kind: 'list' }); setInfo(''); setOpenWork(null) }}>← ALL ASSIGNMENTS</button>
-          <button style={button()} onClick={refresh}>↻ REFRESH</button>
-          <button style={{ ...button(), borderColor: '#ff4444', color: '#ff4444' }} onClick={() => remove(a)}>DELETE</button>
+        <a {...linkTo('/assignments')} className="cp-muted" style={{ display: 'inline-block', padding: '4px 0', marginBottom: '8px' }}>← All assignments</a>
+        <div className="cp-row" style={{ justifyContent: 'space-between' }}>
+          <h2 className="cp-title" style={{ margin: 0 }}>{a.title}</h2>
+          <button className="cp-btn small danger" onClick={onRemove}>DELETE</button>
         </div>
-        {notices}
-        <div style={{ color: t.primary, fontSize: '20px', letterSpacing: '1px' }}>{a.title}</div>
-        <div style={{ color: t.secondary, fontSize: '11px', margin: '4px 0 14px' }}>
-          {languages[a.path]?.field ?? a.path} · {EDITOR_NAMES[a.editor] ?? a.editor} · created {formatWhen(a.created_at)} · <span style={{ color: due.overdue ? '#ff4444' : t.secondary }}>{a.due_at ? `due ${formatWhen(a.due_at)} (${due.text})` : 'no due date'}</span>
+        <div className="cp-muted">
+          {languages[a.path]?.field ?? a.path} · {EDITOR_NAMES[a.editor] ?? a.editor} · created {formatWhen(a.created_at)} · <span style={{ color: due.overdue ? '#ff6b6b' : undefined }}>{a.due_at ? `due ${formatWhen(a.due_at)} (${due.text})` : 'no due date'}</span>
         </div>
-        <div style={{ background: t.bgSecondary, border: `1px solid ${t.border}`, padding: '14px 16px' }}>
-          <RichText text={a.instructions} t={t} />
-          <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '2px', margin: '12px 0 6px' }}>CHECKS</div>
-          {a.checks.map((c, i) => <div key={i} style={{ color: t.primary, fontSize: '12px', lineHeight: 1.7 }}>{i + 1}. {c}</div>)}
-          {a.topics.length > 0 && <div style={{ color: t.secondary, fontSize: '11px', marginTop: '10px' }}>Uses: {a.topics.join(', ')}</div>}
-        </div>
+      </div>
+      {note}
 
-        <div style={label}>[ STUDENTS ]</div>
-        {rows.length === 0 ? (
-          <div style={{ color: t.secondary, fontSize: '12px' }}>&gt;&gt; No students on this path in the class yet.</div>
-        ) : (
-          <div style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', color: t.primary, minWidth: '640px' }}>
-              <thead>
-                <tr style={{ color: t.secondary, fontSize: '10px', letterSpacing: '1px', textAlign: 'left' }}>
-                  {['STUDENT', 'STATUS', 'CHECKS', 'ATTEMPTS', 'LAST SUBMITTED', ''].map(h => <th key={h} style={{ padding: '8px', borderBottom: `1px solid ${t.border}`, fontWeight: 'normal' }}>{h}</th>)}
-                </tr>
-              </thead>
+      <details className="cp-card">
+        <summary style={{ cursor: 'pointer' }}>Instructions and checks</summary>
+        <div style={{ marginTop: '12px' }}>
+          <RichText text={a.instructions} />
+          <ol style={{ fontSize: '14px', lineHeight: 1.8, paddingLeft: '22px', margin: '12px 0 0' }}>{a.checks.map((c, i) => <li key={i}>{c}</li>)}</ol>
+          {a.topics.length > 0 && <div className="cp-muted" style={{ marginTop: '10px' }}>Uses: {a.topics.join(', ')}</div>}
+        </div>
+      </details>
+
+      <section>
+        <h3 className="cp-kicker" style={{ fontWeight: 'normal' }}>[ STUDENTS ]</h3>
+        {!rows.length ? <p className="cp-muted">No students on this path in the class yet.</p> : (
+          <div className="cp-scroll">
+            <table className="cp-table">
+              <thead><tr><th scope="col">STUDENT</th><th scope="col">STATUS</th><th scope="col">CHECKS</th><th scope="col">TRIES</th><th scope="col" className="cp-hide-phone">LAST SUBMITTED</th><th scope="col"><span className="cp-sr">Work</span></th></tr></thead>
               <tbody>
                 {rows.map(s => {
-                  const sub = submissions.find(x => x.assignment_id === a.id && x.student_id === s.id)
-                  const st = status(a, sub)
-                  const open = openWork === s.id
-                  return [
-                    <tr key={s.id} style={{ borderBottom: open ? 'none' : `1px solid ${t.border}` }}>
-                      <td style={{ padding: '10px 8px' }}>{s.username}</td>
-                      <td style={{ padding: '10px 8px', color: st.color }}>{st.text}</td>
-                      <td style={{ padding: '10px 8px', letterSpacing: '2px' }}>
-                        {sub ? a.checks.map((_, i) => <span key={i} title={a.checks[i]} style={{ color: sub.check_results[i] ? '#00ff88' : '#ff6b6b' }}>{sub.check_results[i] ? '✓' : '✗'}</span>) : <span style={{ color: t.secondary }}>—</span>}
-                      </td>
-                      <td style={{ padding: '10px 8px' }}>{sub?.attempts ?? 0}</td>
-                      <td style={{ padding: '10px 8px', color: t.secondary }}>{sub ? formatWhen(sub.submitted_at) : '—'}</td>
-                      <td style={{ padding: '10px 8px', textAlign: 'right' }}>
-                        {sub && <button style={{ ...button(true), padding: '5px 10px' }} onClick={() => setOpenWork(open ? null : s.id)}>{open ? 'HIDE' : 'VIEW WORK'}</button>}
-                      </td>
-                    </tr>,
-                    open && sub && (
-                      <tr key={`${s.id}-work`} style={{ borderBottom: `1px solid ${t.border}` }}>
-                        <td colSpan={6} style={{ padding: '0 8px 14px' }}>
-                          <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '2px', margin: '4px 0 6px' }}>
-                            {sub.passed ? `PASSED ${formatWhen(sub.first_passed_at)}` : 'LATEST SUBMISSION'}
-                          </div>
-                          <pre style={{ background: t.bgTertiary, border: `1px solid ${t.border}`, padding: '10px 12px', margin: 0, maxHeight: '320px', overflow: 'auto', fontFamily: "'Share Tech Mono', monospace", fontSize: '12px', color: t.primary, whiteSpace: 'pre-wrap' }}>{sub.code}</pre>
-                          <div style={{ color: t.secondary, fontSize: '10px', letterSpacing: '2px', margin: '10px 0 4px' }}>EDUBOT'S FEEDBACK</div>
-                          <RichText text={sub.feedback || '—'} t={t} />
-                        </td>
+                  const sub = submissions.find(x => x.student_id === s.id)
+                  const status = statusOf(a, sub)
+                  const like = similar.get(s.id)
+                  return (
+                    <Fragment key={s.id}>
+                      <tr>
+                        <td>{s.username}{like && <div className="cp-muted" title="How alike the two answers are, ignoring names, comments and the starter code">◎ very similar to {nameOf(like.other)}</div>}</td>
+                        <td style={{ color: status.color, whiteSpace: 'nowrap' }}>{status.text}</td>
+                        <td style={{ letterSpacing: '2px' }}>{sub ? a.checks.map((c, i) => <span key={i} title={c} style={{ color: sub.check_results[i] ? '#00ff88' : '#ff6b6b' }}>{sub.check_results[i] ? '✓' : '✗'}</span>) : '–'}</td>
+                        <td>{sub?.attempts ?? 0}</td>
+                        <td className="cp-muted cp-hide-phone">{sub ? formatWhen(sub.submitted_at) : '–'}</td>
+                        <td style={{ textAlign: 'right' }}>{sub && <button className="cp-btn small" aria-expanded={open === s.id} onClick={() => setOpen(open === s.id ? null : s.id)}>{open === s.id ? 'HIDE' : 'VIEW WORK'}</button>}</td>
                       </tr>
-                    ),
-                  ]
+                      {open === s.id && sub && (
+                        <tr>
+                          <td colSpan={6}>
+                            <div className="cp-muted">{sub.passed ? `Passed ${formatWhen(sub.first_passed_at)}` : 'Latest submission'}</div>
+                            <pre className="cp-code" dir="ltr" tabIndex={0} aria-label={`Code of ${s.username}`} style={{ maxHeight: '340px', overflow: 'auto', margin: '6px 0' }}>{sub.code}</pre>
+                            {like && <div className="cp-note">◎ {Math.round(like.score * 100)}% of the code patterns match {nameOf(like.other)}&apos;s answer. Short exercises often look alike, so this is a reason to ask, not proof of copying.</div>}
+                            <div className="cp-muted" style={{ marginTop: '8px' }}>EduBot&apos;s feedback</div>
+                            <RichText text={sub.feedback || '–'} />
+                          </td>
+                        </tr>
+                      )}
+                    </Fragment>
+                  )
                 })}
               </tbody>
             </table>
           </div>
         )}
-      </div>
-    )
-  }
-
-  return (
-    <div>
-      <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center', marginBottom: '16px' }}>
-        <div style={{ color: t.primary, fontSize: '18px', letterSpacing: '2px' }}>Assignments · {classRow.name}</div>
-        {/* EduBot needs the class's students to know what they have learned. */}
-        <button style={{ ...button(true), opacity: studentsLoaded ? 1 : 0.5 }} disabled={!studentsLoaded} onClick={() => { setView({ kind: 'build' }); setInfo('') }}>
-          {studentsLoaded ? '+ NEW ASSIGNMENT WITH EDUBOT' : 'LOADING CLASS...'}
-        </button>
-        {assignments.length > 0 && <button style={button()} onClick={refresh}>↻ REFRESH</button>}
-      </div>
-      {notices}
-      {loaded && assignments.length === 0 && (
-        <div style={{ color: t.secondary, fontSize: '12px', lineHeight: 1.8 }}>
-          &gt;&gt; No assignments yet. Click <b>+ NEW ASSIGNMENT WITH EDUBOT</b> and describe what you want; EduBot writes it for you and warns you if it needs something your students haven't learned yet.
-        </div>
-      )}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-        {assignments.map(a => {
-          const rows = studentsFor(a)
-          const subs = submissions.filter(s => s.assignment_id === a.id)
-          const passed = subs.filter(s => s.passed).length
-          const needsWork = subs.filter(s => !s.passed).length
-          const notStarted = rows.filter(s => !subs.some(x => x.student_id === s.id)).length
-          const due = dueLabel(a.due_at)
-          return (
-            <div key={a.id} role="button" tabIndex={0} onClick={() => { setView({ kind: 'detail', id: a.id }); setInfo('') }}
-              onKeyDown={e => e.key === 'Enter' && setView({ kind: 'detail', id: a.id })}
-              style={{ background: t.bgSecondary, border: `1px solid ${t.border}`, padding: '14px 18px', cursor: 'pointer', display: 'flex', gap: '16px', alignItems: 'center', flexWrap: 'wrap' }}>
-              <div style={{ flex: 1, minWidth: '220px' }}>
-                <div style={{ color: t.primary, fontSize: '14px', letterSpacing: '1px' }}>{a.title}</div>
-                <div style={{ color: t.secondary, fontSize: '11px', marginTop: '3px' }}>
-                  {languages[a.path]?.field ?? a.path} · <span style={{ color: due.overdue ? '#ff4444' : t.secondary }}>{due.text}</span>
-                </div>
-              </div>
-              <div style={{ fontSize: '11px', letterSpacing: '1px', display: 'flex', gap: '12px', flexWrap: 'wrap' }}>
-                <span style={{ color: '#00ff88' }}>{passed} passed</span>
-                <span style={{ color: '#ffb02e' }}>{needsWork} need work</span>
-                <span style={{ color: t.secondary }}>{notStarted} not started</span>
-              </div>
-              <span style={{ color: t.secondary }}>→</span>
-            </div>
-          )
-        })}
-      </div>
+      </section>
     </div>
   )
 }
