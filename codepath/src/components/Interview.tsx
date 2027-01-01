@@ -143,6 +143,7 @@ Respond ONLY with this JSON (no markdown, no backticks), with exactly ${QUESTION
       if (!Array.isArray(parsed.questions)) throw new Error('Unclear report')
       setReport(parsed)
       setStage('report')
+      window.scrollTo(0, 0) // the score is at the top
       save(parsed, qs.length)
     } catch (e) {
       setError(aiErrorText(e, 'Could not evaluate the interview.'))
