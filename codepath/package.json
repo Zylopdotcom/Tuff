@@ -14,11 +14,14 @@
     "@anthropic-ai/sdk": "^1.25.0",
     "@monaco-editor/react": "^4.7.0",
     "@supabase/supabase-js": "^2.106.1",
+    "acorn": "^8.19.2",
+    "acorn-jsx": "^5.3.2",
     "dotenv": "^17.4.2",
     "express": "^5.2.1",
     "jspdf": "4.2.1",
     "react": "^19.2.6",
-    "react-dom": "^19.2.6"
+    "react-dom": "^19.2.6",
+    "sucrase": "^3.35.1"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

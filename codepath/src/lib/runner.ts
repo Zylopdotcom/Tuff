@@ -146,6 +146,19 @@ function collect(worker: Worker, limits: Limits, onStatus?: (s: string) => void)
   })
 }
 
+// Finds the first syntax error and its line. Browsers don't tell the line of a syntax error in code
+// that is run from text, so a parser does; it is downloaded only when it is needed.
+export async function findSyntaxError(code: string, jsx = false): Promise<RunResult['error']> {
+  const [{ Parser }, plugin] = await Promise.all([import('acorn'), jsx ? import('acorn-jsx') : null])
+  try {
+    (plugin ? Parser.extend(plugin.default()) : Parser)
+      .parse(code, { ecmaVersion: 'latest', sourceType: jsx ? 'module' : 'script', allowAwaitOutsideFunction: true, allowReturnOutsideFunction: true })
+  } catch (e) {
+    const { message, loc } = e as Error & { loc?: { line: number } }
+    return { message: `SyntaxError: ${message.replace(/ \(\d+:\d+\)$/, '')}`, line: loc?.line }
+  }
+}
+
 export async function runJavaScript(code: string): Promise<RunResult> {
   const url = URL.createObjectURL(new Blob([JS_WORKER], { type: 'text/javascript' }))
   const worker = new Worker(url)
@@ -153,6 +166,9 @@ export async function runJavaScript(code: string): Promise<RunResult> {
   worker.postMessage({ code })
   const result = await collect(worker, { run: JS_TIMEOUT_MS })
   worker.terminate()
+  if (result.error && !result.error.line && result.error.message.startsWith('SyntaxError')) {
+    result.error.line = (await findSyntaxError(code).catch(() => undefined))?.line
+  }
   return result
 }
 
@@ -168,27 +184,41 @@ const ready = (async () => {
   pyodide.setStdout({ batched: t => self.postMessage({ type: 'out', stream: 'out', text: t }) });
   pyodide.setStderr({ batched: t => self.postMessage({ type: 'out', stream: 'err', text: t }) });
   pyodide.setStdin({ stdin: () => null }); // input() raises EOFError; explained below
+  pyodide.registerJsModule('_codepath', { picture: data => self.postMessage({ type: 'image', data }) });
   self.postMessage({ type: 'ready' });
 })().catch(err => self.postMessage({ type: 'load-error', message: String(err && err.message || err) }));
 
-const FIGURES = \`
-import sys, io, base64
-_imgs = []
-if 'matplotlib.pyplot' in sys.modules:
-    import matplotlib.pyplot as _plt
-    for _n in _plt.get_fignums():
-        _buf = io.BytesIO()
-        _plt.figure(_n).savefig(_buf, format='png', bbox_inches='tight')
-        _imgs.append(base64.b64encode(_buf.getvalue()).decode())
-    _plt.close('all')
-_imgs
+// plt.show() sends the charts drawn so far to the page and starts afresh, as on a computer.
+// Without this, a second chart would be drawn on top of the first.
+const CHARTS = \`
+def _charts():
+    import io, base64, _codepath
+    import matplotlib.pyplot as plt
+    def show(*args, **kwargs):
+        for n in plt.get_fignums():
+            picture = io.BytesIO()
+            plt.figure(n).savefig(picture, format='png', bbox_inches='tight')
+            _codepath.picture(base64.b64encode(picture.getvalue()).decode())
+        plt.close('all')
+    plt.show = show
+    plt.close('all')
+_charts()
 \`;
 
-// Downloads the packages the code imports (numpy, pandas...).
-const load = code => pyodide.loadPackagesFromImports(code, { messageCallback: text => {
+// Downloads the packages the code imports (numpy, pandas...). One download at a time: overlapping
+// ones mix up Pyodide's own messages with the output of the learner's code.
+let loading = Promise.resolve();
+const load = code => (loading = loading.catch(() => {}).then(() => pyodide.loadPackagesFromImports(code, { messageCallback: text => {
   const m = text.match(/^Loading (.+)/);
   if (m) self.postMessage({ type: 'status', text: 'Downloading ' + m[1].split(', ').slice(0, 2).join(', ') + '...' });
-}, errorCallback: () => {} });
+}, errorCallback: () => {} })));
+
+// Errors that come from running in a browser, not from a mistake in the code.
+const NOTES = [
+  [/EOFError/, 'input() cannot read from the keyboard here. Store the values in variables instead.'],
+  [/Failed to fetch|NetworkError/, 'A browser only lets code read websites that allow it, and this one does not. Try https://jsonplaceholder.typicode.com/todos/1, or run the code with Python on your own computer.'],
+  [/Errno 138|Operation not supported/, 'Sockets do not work inside a browser. Run this code with Python on your own computer.'],
+];
 
 self.onmessage = async e => {
   await ready;
@@ -196,19 +226,24 @@ self.onmessage = async e => {
   if (e.data.load) { await load(e.data.load).catch(() => {}); return; }
   try {
     await load(e.data.code);
+    // Charts become pictures. Matplotlib's warnings about its own future versions only confuse.
+    pyodide.runPython(\`import os, warnings
+os.environ['MPLBACKEND'] = 'Agg'
+warnings.filterwarnings('ignore', message='.*deprecated in Matplotlib')\`);
+    const draws = /matplotlib/.test(e.data.code);
+    if (draws) pyodide.runPython(CHARTS, { filename: '<charts>' });
     self.postMessage({ type: 'start' });
-    pyodide.runPython("import os; os.environ['MPLBACKEND'] = 'Agg'");
     // Every run starts with empty variables, as a real script does.
     const globals = pyodide.toPy({ __name__: '__main__' });
     try { await pyodide.runPythonAsync(e.data.code, { globals }); } finally { globals.destroy(); }
-    const imgs = pyodide.runPython(FIGURES).toJs();
-    for (const data of imgs) self.postMessage({ type: 'image', data });
+    if (draws) pyodide.runPython('import matplotlib.pyplot; matplotlib.pyplot.show()'); // charts without show()
     self.postMessage({ type: 'done' });
   } catch (err) {
     const text = String(err && err.message || err);
     const lines = text.trim().split('\\n');
     let message = lines[lines.length - 1];
-    if (/EOFError/.test(message)) message += ' (input() cannot read from the keyboard here. Store the values in variables instead.)';
+    const note = NOTES.find(n => n[0].test(message));
+    if (note) message += ' (' + note[1] + ')';
     const m = text.match(/File "<exec>", line (\\d+)/g);
     const line = m ? Number(m[m.length - 1].match(/\\d+/)[0]) : undefined;
     self.postMessage({ type: 'error', message, line });
@@ -271,7 +306,9 @@ export async function runPython(code: string, onStatus?: (s: string) => void): P
 const SCRIPT_END = '</' + 'script>'
 const safe = (json: string) => json.replace(/</g, '\\u003c')
 
-// Forwards console output and errors from the sandboxed frame to the app.
+// Forwards console output and errors from the sandboxed frame to the app. Links open in a new tab:
+// the preview holds one page, so links to other files can't work. All on one line, so an error's line
+// number is the one the learner sees; only React code, which runs inside a Function, starts two lines down.
 const CONSOLE_BRIDGE = `<script>
 (function () {
   var post = function (m) { m.__codepath = true; parent.postMessage(m, '*'); };
@@ -282,9 +319,14 @@ const CONSOLE_BRIDGE = `<script>
   };
   console.log = console.info = console.debug = function () { send('out', arguments); };
   console.warn = console.error = function () { send('err', arguments); };
-  window.onerror = function (msg, src, line) { post({ type: 'error', message: String(msg), line: src ? undefined : line }); };
-  window.addEventListener('unhandledrejection', function (e) { post({ type: 'error', message: String(e.reason && e.reason.message || e.reason) }); });
-  // Links open in a new tab; the preview holds one page, so links to other files can't work.
+  window.__fail = function (message, line) {
+    message = String(message).replace(/^Uncaught /, '');
+    var name = message.match(/(use[A-Z]\\w*|createContext|memo) is not defined/);
+    if (name) message += '. Add this line at the top: import { ' + name[1] + " } from 'react'";
+    post({ type: 'error', message: message, line: line > 0 ? line : undefined });
+  };
+  window.onerror = function (msg, src, line) { window.__fail(msg, !src ? line - 2 : /^about:/.test(src) ? line : undefined); };
+  window.addEventListener('unhandledrejection', function (e) { window.__fail(e.reason && e.reason.message || e.reason); });
   document.addEventListener('click', function (e) {
     var a = e.target.closest && e.target.closest('a[href]'), to = a && a.getAttribute('href');
     if (!a || to.charAt(0) === '#') return;
@@ -293,25 +335,35 @@ const CONSOLE_BRIDGE = `<script>
   }, true);
   window.__ready = function () { setTimeout(function () { post({ type: 'ready' }); }, 300); };
 })();
-${SCRIPT_END}`
+${SCRIPT_END}`.replace(/\n\s*/g, ' ')
 const WHEN_LOADED = `<script>window.addEventListener('load', window.__ready)${SCRIPT_END}`
 
 const CDN = 'https://cdn.jsdelivr.net/npm/'
 
-// React code: compiled inside the frame, then App (or the last component written) is shown.
-function reactDocument(code: string) {
+// React code: checked and compiled here, then App (or the last component written) is shown in the
+// frame. The compiler is part of our site, but is downloaded only when someone runs React code. It
+// does not check what it compiles (it accepts <h1>Hi</h2>), so the parser looks first.
+async function reactDocument(code: string) {
+  let js = ''
+  let problem: RunResult['error']
+  try {
+    const [{ transform }, mistake] = await Promise.all([import('sucrase'), findSyntaxError(code, true)])
+    problem = mistake
+    if (!mistake) js = transform(code, { transforms: ['jsx', 'imports'], production: true }).code
+  } catch {
+    problem = { message: 'React could not be downloaded. Check your internet connection and try again.' }
+  }
   const names = [...new Set([...code.matchAll(/^[ \t]*(?:export[ \t]+(?:default[ \t]+)?)?(?:async[ \t]+)?(?:function|class|const|let|var)[ \t]+([A-Z]\w*)/gm)].map(m => m[1]))]
   return `<!doctype html><html><head><meta charset="utf-8">${CONSOLE_BRIDGE}</head><body style="font-family:system-ui,sans-serif"><div id="root"></div>
 <script type="module">
-const fail = (message, line) => parent.postMessage({ __codepath: true, type: 'error', message, line }, '*');
-let js, React, client;
-try {
-  const [compiler, r, c] = await Promise.all(['sucrase@3.35.1', 'react@19.2.6', 'react-dom@19.2.6/client'].map(p => import('${CDN}' + p + '/+esm')));
-  React = r; client = c;
-  try { js = compiler.transform(${safe(JSON.stringify(code))}, { transforms: ['jsx', 'imports'], production: true }).code; }
-  catch (e) { const at = e.loc || {}; fail('SyntaxError: ' + e.message.replace(/^Error transforming .*?: /, '').replace(/ \\(\\d+:\\d+\\)$/, ''), at.line); }
-} catch (e) { fail('React could not be downloaded. Check your internet connection and try again.'); }
-if (js) {
+const fail = window.__fail;
+const problem = ${safe(JSON.stringify(problem ?? null))}, js = ${safe(JSON.stringify(js))};
+let React, client;
+if (problem) fail(problem.message, problem.line);
+else try {
+  [React, client] = await Promise.all(['react@19.2.6', 'react-dom@19.2.6/client'].map(p => import('${CDN}' + p + '/+esm')));
+} catch { fail('React could not be downloaded. Check your internet connection and try again.'); }
+if (client) {
   let rendered = false;
   const box = document.getElementById('root');
   const shown = { ...client, createRoot: el => { rendered = true; return client.createRoot(el || box); } };
@@ -319,7 +371,7 @@ if (js) {
     if (name === 'react') return React;
     if (name === 'react-dom/client' || name === 'react-dom') return shown;
     if (/\\.(css|svg|png|jpe?g)$/.test(name)) return {};
-    throw new Error('"' + name + '" can\\'t be imported here. Only "react" works in this preview.');
+    throw new Error('"' + name + '" cannot be imported here. Only "react" works in this preview.');
   };
   try {
     const names = ${JSON.stringify(names)};
@@ -342,7 +394,7 @@ window.__ready();
 ${SCRIPT_END}</body></html>`
 }
 
-export function previewDocument(code: string, lang: RunnableLanguage) {
+export async function previewDocument(code: string, lang: RunnableLanguage) {
   if (lang === 'react') return reactDocument(code)
   const head = CONSOLE_BRIDGE + WHEN_LOADED
   if (lang === 'html') {
@@ -350,5 +402,5 @@ export function previewDocument(code: string, lang: RunnableLanguage) {
     return place ? code.replace(place, m => m + head) : `<!doctype html>${head}${code}`
   }
   // JavaScript that uses the page: run it in an empty page the learner's code can fill.
-  return `<!doctype html><html><head>${head}</head><body><script>\n${code.replace(/<\/script/gi, '<\\/script')}\n${SCRIPT_END}</body></html>`
+  return `<!doctype html><html><head>${head}</head><body><script>${code.replace(/<\/script/gi, '<\\/script')}\n${SCRIPT_END}</body></html>`
 }

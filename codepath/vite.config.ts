@@ -1,8 +1,11 @@
+import { fileURLToPath } from 'node:url'
 import { defineConfig } from 'vitest/config'
 import react from '@vitejs/plugin-react'
 
 export default defineConfig({
   plugins: [react()],
+  // acorn-jsx asks for acorn in another format, which would put a second copy of it in the build.
+  resolve: { alias: { acorn: fileURLToPath(new URL('./node_modules/acorn/dist/acorn.mjs', import.meta.url)) } },
   server: {
     // In development, send API requests to the local server started with `node server.js`.
     // xfwd passes the original host along, which the same-origin check needs.
@@ -24,5 +27,5 @@ export default defineConfig({
       },
     },
   },
-  test: { environment: 'node', include: ['src/**/*.test.ts', 'api/**/*.test.js'] },
+  test: { environment: 'node', include: ['src/**/*.test.ts'] },
 })

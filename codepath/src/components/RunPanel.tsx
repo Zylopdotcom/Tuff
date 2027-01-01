@@ -52,7 +52,8 @@ export default function RunPanel({ code, lang, label = 'RUN', onResult, onExplai
     return <div className="cp-muted">&gt;&gt; {ELSEWHERE[lang] ?? `${EDITOR_NAMES[lang] ?? lang} can't run inside the browser. Write your code here; EduBot checks it by reading it.`}</div>
   }
 
-  function showPreview() {
+  async function showPreview() {
+    const doc = await previewDocument(code, kind!)
     return new Promise<RunResult>(resolve => {
       const start = performance.now()
       const done = () => {
@@ -64,7 +65,7 @@ export default function RunPanel({ code, lang, label = 'RUN', onResult, onExplai
       }
       const timer = setTimeout(done, kind === 'react' ? PREVIEW_MS.react : PREVIEW_MS.other)
       live.current = { result: { lines: [], images: [], timedOut: false, durationMs: 0 }, code, shown: false, ready: done }
-      setPreview({ doc: previewDocument(code, kind!), key: start })
+      setPreview({ doc, key: start })
     })
   }
 
@@ -102,16 +103,16 @@ export default function RunPanel({ code, lang, label = 'RUN', onResult, onExplai
       {result && (!preview || result.lines.length > 0 || error) && (
         <div className="cp-editor" role="status">
           <div className="cp-editor-bar"><span>OUTPUT</span><span>{error ? '✗ STOPPED WITH AN ERROR' : '✓ RAN'} · {result.durationMs} ms</span></div>
-          <div className="cp-output" dir="ltr" tabIndex={0} aria-label="Program output">
-            {!result.lines.length && !error && !result.images.length && (
+          <div className="cp-output" dir="ltr" tabIndex={0} aria-label="Program output" hidden={!result.lines.length && !error && result.images.length > 0}>
+            {!result.lines.length && !error && (
               <div className="cp-muted">(nothing printed; use {lang === 'python' ? 'print()' : 'console.log()'} to show values)</div>
             )}
             {result.lines.map((l, i) => <div key={i} style={{ color: l.stream === 'err' ? '#ffb02e' : undefined }}>{l.text || ' '}</div>)}
-            {result.images.map((img, i) => (
-              <img key={i} src={`data:image/png;base64,${img}`} alt={`Chart ${i + 1}`} style={{ display: 'block', maxWidth: '100%', background: '#fff', marginTop: '8px' }} />
-            ))}
             {error && <div style={{ color: '#ff6b6b' }}>{error}</div>}
           </div>
+          {result.images.map((img, i) => (
+            <img key={i} src={`data:image/png;base64,${img}`} alt={`Chart ${i + 1}`} style={{ display: 'block', maxWidth: '100%', background: '#fff', margin: '0 auto 12px' }} />
+          ))}
           {error && !result.timedOut && onExplainError && (
             <div style={{ padding: '0 14px 12px' }}><button className="cp-btn small" onClick={() => onExplainError(error)}>EXPLAIN THIS ERROR</button></div>
           )}

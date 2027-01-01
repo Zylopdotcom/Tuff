@@ -375,7 +375,7 @@ In Node there is no page, so there's no document or window. Instead you can read
     code: `// save as time.js
 const now = new Date();
 console.log("The time is", now.toLocaleTimeString());
-console.log("Node version:", process.version);
+console.log("This runs without any web page.");
 
 // run it in the terminal:
 // node time.js`,
