@@ -4,6 +4,7 @@ import { type ErrorExplanation, type LevelContext, MAX_HINTS, explainError, getH
 import type { LearningEvent } from '../lib/progress'
 import type { Run } from '../lib/runner'
 import CodeEditor from './CodeEditor'
+import { Thinking } from './EduBot'
 import RichText from './RichText'
 import RunPanel from './RunPanel'
 
@@ -90,8 +91,8 @@ export default function LevelCode({ context, code, starter, onCode, log, onPasse
         onExplainError={text => { setErrorHelp(true); setErrorText(text); explain(text) }} />
 
       <div className="cp-row">
-        <button className="cp-btn primary" onClick={submit} disabled={!!busy || untouched} title={untouched ? 'Write your solution first' : undefined}>{busy === 'review' ? 'EDUBOT IS CHECKING...' : 'SUBMIT FOR REVIEW →'}</button>
-        <button className="cp-btn" onClick={hint} disabled={!!busy || hints.length >= MAX_HINTS}>{busy === 'hint' ? 'THINKING...' : hints.length >= MAX_HINTS ? 'NO HINTS LEFT' : `HINT ${hints.length + 1}/${MAX_HINTS}`}</button>
+        <button className="cp-btn primary" onClick={submit} disabled={!!busy || untouched} title={untouched ? 'Write your solution first' : undefined}>{busy === 'review' ? <Thinking>EDUBOT IS CHECKING</Thinking> : 'SUBMIT FOR REVIEW →'}</button>
+        <button className="cp-btn" onClick={hint} disabled={!!busy || hints.length >= MAX_HINTS}>{busy === 'hint' ? <Thinking>THINKING</Thinking> : hints.length >= MAX_HINTS ? 'NO HINTS LEFT' : `HINT ${hints.length + 1}/${MAX_HINTS}`}</button>
         {!words && <button className="cp-btn" aria-expanded={errorHelp} onClick={() => setErrorHelp(v => !v)}>{errorHelp ? 'HIDE ERROR HELP' : 'EXPLAIN AN ERROR'}</button>}
         {!untouched && starter && <button className="cp-btn" onClick={() => { if (window.confirm('Clear your code and start again?')) onCode(starter) }}>RESET</button>}
       </div>

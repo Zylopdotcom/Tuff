@@ -10,7 +10,9 @@ import { linkTo, usePath } from '../lib/router'
 import { type Run, describeRun, runnableLanguage } from '../lib/runner'
 import { store, stored } from '../lib/storage'
 import { XP } from '../lib/xp'
+import Burst from './Burst'
 import CodeEditor from './CodeEditor'
+import { Thinking } from './EduBot'
 import Redirect from './Redirect'
 import RichText from './RichText'
 import RunPanel from './RunPanel'
@@ -76,6 +78,7 @@ function AssignmentWork({ a, sub, user, onSubmitted }: { a: Assignment; sub?: Su
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState('')
   const [review, setReview] = useState<Review | null>(sub ? { passed: sub.passed, feedback: sub.feedback, results: sub.check_results } : null)
+  const [justPassed, setJustPassed] = useState(false)
   const passed = review?.passed === true
   const due = dueLabel(a.due_at)
   const untouched = !code.trim() || code.trim() === a.starter_code.trim()
@@ -95,6 +98,7 @@ function AssignmentWork({ a, sub, user, onSubmitted }: { a: Assignment; sub?: Su
         assignment_id: a.id, student_id: user.id, code: code.slice(0, LIMITS.code), passed: result.passed, feedback: result.feedback, check_results: result.results,
       })
       setReview(result)
+      setJustPassed(result.passed)
       if (result.passed) store(draftKey, null)
       onSubmitted(saved, a)
     } catch (e) {
@@ -131,6 +135,7 @@ function AssignmentWork({ a, sub, user, onSubmitted }: { a: Assignment; sub?: Su
       </section>
 
       <div role="status">
+        {justPassed && <Burst big />}
         {review && (
           <div className={`cp-note ${passed ? 'ok' : 'warn'}`}>
             <div style={{ fontSize: '16px', marginBottom: '4px' }}>{passed ? `✓ Passed · +${XP.assignment} XP` : `↻ Not yet · ${review.results.filter(Boolean).length} of ${a.checks.length} checks passed`}</div>
@@ -151,7 +156,7 @@ function AssignmentWork({ a, sub, user, onSubmitted }: { a: Assignment; sub?: Su
           <RunPanel code={code} lang={a.editor} onResult={setRun} />
           {error && <div role="alert" className="cp-note bad">{error}</div>}
           <div>
-            <button className="cp-btn primary" onClick={submit} disabled={checking || untouched} title={untouched ? 'Write your solution first' : undefined}>{checking ? 'EDUBOT IS CHECKING...' : review ? 'SUBMIT AGAIN →' : 'SUBMIT →'}</button>
+            <button className="cp-btn primary" onClick={submit} disabled={checking || untouched} title={untouched ? 'Write your solution first' : undefined}>{checking ? <Thinking>EDUBOT IS CHECKING</Thinking> : review ? 'SUBMIT AGAIN →' : 'SUBMIT →'}</button>
             <p className="cp-muted" style={{ marginTop: '8px' }}>EduBot checks your code against the list above. Your teacher sees the result.</p>
           </div>
         </>

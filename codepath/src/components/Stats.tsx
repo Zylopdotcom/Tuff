@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Language } from '../data/languages'
 import { describeCertificate } from '../data/certificates'
 import { BADGES } from '../lib/badges'
@@ -12,6 +13,7 @@ import { useLoad } from '../lib/useLoad'
 import { levelInfo } from '../lib/xp'
 import BarChart from './BarChart'
 import CopyButton from './CopyButton'
+import CountUp from './CountUp'
 import Strength from './Strength'
 
 type Props = { user: User; path: Language; completed: string[]; week: XpEvent[]; answers: AnswerEvent[] }
@@ -28,11 +30,11 @@ export default function Stats({ user, path, completed, week, answers }: Props) {
   const days = lastDays(DAYS)
   const today = localDate()
 
-  const tiles = [
-    ['LEVEL', String(level.level), `${level.title} · ${level.into}/${level.needed} XP to the next`],
-    ['XP', (user.xp ?? 0).toLocaleString('en'), 'in total'],
-    ['STREAK', String(user.streak ?? 0), user.streak === 1 ? 'day in a row' : 'days in a row'],
-    ['LEVELS DONE', `${progress.doneLevels}/${progress.totalLevels}`, `${progress.completedSteps} of ${path.steps.length} steps`],
+  const tiles: [string, ReactNode, string][] = [
+    ['LEVEL', <CountUp to={level.level} />, `${level.title} · ${level.into}/${level.needed} XP to the next`],
+    ['XP', <CountUp to={user.xp ?? 0} />, 'in total'],
+    ['STREAK', <CountUp to={user.streak ?? 0} />, user.streak === 1 ? 'day in a row' : 'days in a row'],
+    ['LEVELS DONE', <><CountUp to={progress.doneLevels} />/{progress.totalLevels}</>, `${progress.completedSteps} of ${path.steps.length} steps`],
   ]
 
   return (

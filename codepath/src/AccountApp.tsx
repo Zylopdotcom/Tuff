@@ -1,17 +1,19 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Session } from '@supabase/supabase-js'
+import { Splash } from './components/EduBot'
 import Landing from './components/Landing'
 import Redirect from './components/Redirect'
 import { supabase } from './lib/supabase'
 import { type User, cachedProfile, cacheProfile, createProfile, loadProfile, saveProfile, takePending } from './lib/profile'
+import { lazyPage } from './lib/lazyPage'
 import { navigate, usePath } from './lib/router'
 
-const ChatBot = lazy(() => import('./components/ChatBot'))
-const Signup = lazy(() => import('./components/Signup'))
-const Login = lazy(() => import('./components/Login'))
-const ResetPassword = lazy(() => import('./components/ResetPassword'))
-const Dashboard = lazy(() => import('./components/Dashboard'))
-const TeacherDashboard = lazy(() => import('./components/TeacherDashboard'))
+const ChatBot = lazyPage(() => import('./components/ChatBot'), <Splash />)
+const Signup = lazyPage(() => import('./components/Signup'), <Splash />)
+const Login = lazyPage(() => import('./components/Login'), <Splash />)
+const ResetPassword = lazyPage(() => import('./components/ResetPassword'), <Splash />)
+const Dashboard = lazyPage(() => import('./components/Dashboard'), <Splash />)
+const TeacherDashboard = lazyPage(() => import('./components/TeacherDashboard'), <Splash />)
 
 // Email links that failed (expired, already used) come back with the error in the URL.
 function readLinkError() {
@@ -30,8 +32,6 @@ const chosenPath = () => { try { return sessionStorage.getItem(CHOSEN_KEY) ?? ''
 const REFRESH_AFTER_MS = 5 * 60_000
 const TEACHER_PAGES = ['classes', 'assignments', 'insights', 'chat', 'settings']
 const LEARNER_PAGES = ['home', 'learn', 'practice', 'playground', 'stats', 'resources', 'interview', 'assignments', 'class', 'settings']
-
-const Splash = () => <div className="cp-splash">&gt;&gt; LOADING CODEPATH...</div>
 
 type Auth =
   | { status: 'loading' } | { status: 'out' } | { status: 'recovering' }
@@ -153,5 +153,5 @@ export default function AccountApp() {
     return <Pages key={auth.user.id} user={auth.user} page={page} onUserUpdate={updateUser} onLogout={logout} />
   }
 
-  return <Suspense fallback={<Splash />}>{screen()}</Suspense>
+  return screen()
 }

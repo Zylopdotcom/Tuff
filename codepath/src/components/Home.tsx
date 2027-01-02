@@ -6,7 +6,10 @@ import { linkTo } from '../lib/router'
 import { tipOfTheDay, today, xpByDay } from '../lib/today'
 import { GOALS } from '../lib/xp'
 import BarChart from './BarChart'
+import CountUp from './CountUp'
+import EduBot from './EduBot'
 import Leaderboard from './Leaderboard'
+import PathIcon from './PathIcon'
 
 type Props = {
   user: User
@@ -24,9 +27,9 @@ function GoalRing({ xp, goal }: { xp: number; goal: number }) {
   return (
     <svg viewBox="0 0 100 100" className="cp-ring" role="img" aria-label={`${xp} of ${goal} XP today`}>
       <circle cx="50" cy="50" r="42" fill="none" stroke="var(--border-2)" strokeWidth="8" />
-      <circle cx="50" cy="50" r="42" fill="none" stroke="var(--primary)" strokeWidth="8" strokeLinecap="round" transform="rotate(-90 50 50)"
-        strokeDasharray={RING} strokeDashoffset={RING * (1 - Math.min(1, xp / goal))} style={{ transition: 'stroke-dashoffset 0.6s', opacity: xp ? 1 : 0 }} />
-      <text x="50" y="50" textAnchor="middle" fill="var(--primary)" fontSize="24">{xp}</text>
+      <circle className="fill" cx="50" cy="50" r="42" fill="none" stroke="var(--primary)" strokeWidth="8" strokeLinecap="round" transform="rotate(-90 50 50)"
+        strokeDasharray={RING} strokeDashoffset={RING * (1 - Math.min(1, xp / goal))} style={{ opacity: xp ? 1 : 0 }} />
+      <text x="50" y="50" textAnchor="middle" fill="var(--primary)" fontSize="24"><CountUp to={xp} /></text>
       <text x="50" y="67" textAnchor="middle" fill="var(--secondary)" fontSize="13">of {goal} XP</text>
     </svg>
   )
@@ -58,7 +61,7 @@ export default function Home({ user, path, completed, week, fading, openAssignme
             <div className="cp-row" style={{ justifyContent: 'space-between', marginBottom: '14px' }}>
               <h2 className="cp-kicker" style={{ fontWeight: 'normal', margin: 0 }}>[ TODAY ]</h2>
               <div className="cp-row" style={{ gap: '14px', fontSize: '14px' }}>
-                <span style={{ color: streak > 0 ? '#ffb02e' : 'var(--secondary)' }}>{streak > 0 ? '🔥' : '💤'} {streak} day{streak === 1 ? '' : 's'} in a row</span>
+                <span style={{ color: streak > 0 ? '#ffb02e' : 'var(--secondary)' }}><span className={streak > 0 ? 'cps-flicker' : 'cps-bob'} style={{ display: 'inline-block' }}>{streak > 0 ? '🔥' : '💤'}</span> {streak} day{streak === 1 ? '' : 's'} in a row</span>
                 <span title="A streak freeze covers a day you miss. You earn one every 7 days in a row and can keep 2." style={{ color: 'var(--secondary)' }}>🧊 {freezes} freeze{freezes === 1 ? '' : 's'}</span>
               </div>
             </div>
@@ -68,16 +71,16 @@ export default function Home({ user, path, completed, week, fading, openAssignme
                 <ul style={{ listStyle: 'none', margin: 0, padding: 0 }}>
                   {quests.map(q => (
                     <li key={q.id} style={{ display: 'flex', gap: '10px', padding: '6px 0', fontSize: '15px', color: q.done ? '#00ff88' : 'var(--primary)' }}>
-                      <span aria-hidden="true">{q.done ? '✓' : '○'}</span>
+                      <span aria-hidden="true" className={q.done ? 'cp-pop' : undefined}>{q.done ? '✓' : '○'}</span>
                       <span>{q.text}{q.done && <span className="cp-sr"> (done)</span>}{q.id === 'practice' && !q.done && fading > 0 && <span className="cp-muted"> · {fading} topic{fading === 1 ? ' is' : 's are'} fading</span>}</span>
                     </li>
                   ))}
                 </ul>
-                {allDone && <div style={{ color: '#00ff88', fontSize: '14px', marginTop: '4px' }}>🎉 All three done. See you tomorrow!</div>}
+                {allDone && <div style={{ color: '#00ff88', fontSize: '14px', marginTop: '4px', display: 'flex', alignItems: 'center', gap: '10px' }}><EduBot size={42} mood="happy" />All three done. See you tomorrow!</div>}
               </div>
             </div>
             <div className="cp-row" style={{ marginTop: '18px' }}>
-              {next && <a className="cp-btn primary" {...linkTo(levelUrl(next.stepIndex, next.level.id))}>{progress.doneLevels ? 'CONTINUE' : 'START'}: {next.level.title.toUpperCase()} →</a>}
+              {next && <a className="cp-btn primary cp-shine" {...linkTo(levelUrl(next.stepIndex, next.level.id))}>{progress.doneLevels ? 'CONTINUE' : 'START'}: {next.level.title.toUpperCase()} →</a>}
               {completed.length > 0 && <a className={`cp-btn ${next ? '' : 'primary'}`} {...linkTo('/practice')}>PRACTISE</a>}
               {!next && <a className="cp-btn" {...linkTo('/interview')}>MOCK INTERVIEW</a>}
               <label className="cp-muted" style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', marginLeft: 'auto' }}>
@@ -94,10 +97,10 @@ export default function Home({ user, path, completed, week, fading, openAssignme
           <section className="cp-card">
             <h2 className="cp-kicker" style={{ fontWeight: 'normal', marginTop: 0 }}>[ YOUR PATH ]</h2>
             <div className="cp-row" style={{ justifyContent: 'space-between' }}>
-              <div style={{ fontSize: '22px', letterSpacing: '1px' }}><span aria-hidden="true">{path.emoji} </span>{path.field}</div>
+              <div style={{ fontSize: '22px', letterSpacing: '1px', display: 'flex', alignItems: 'center', gap: '14px' }}><PathIcon id={path.id} size={74} />{path.field}</div>
               <span className="cp-chip">{progress.doneLevels}/{progress.totalLevels} levels · {progress.percent}%</span>
             </div>
-            <p className="cp-muted" style={{ margin: '6px 0 16px' }}>First language: {path.firstLanguage}. {path.desc}</p>
+            <p className="cp-muted" style={{ margin: '10px 0 16px' }}>First language: {path.firstLanguage}. {path.desc}</p>
             <div className="cp-stack" style={{ gap: '10px' }}>
               {path.steps.map((step, i) => (
                 <div key={step.name}>
@@ -116,7 +119,7 @@ export default function Home({ user, path, completed, week, fading, openAssignme
             <BarChart title="XP per day" unit="XP" goal={goal} bars={xpByDay(week).map(d => ({ key: d.day, label: shortWeekday(d.day)[0], value: d.xp, title: shortWeekday(d.day, true) }))} />
           </section>
           <section className="cp-card">
-            <h2 className="cp-kicker" style={{ fontWeight: 'normal', marginTop: 0 }}>[ TIP OF THE DAY ]</h2>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}><EduBot size={52} /><h2 className="cp-kicker" style={{ fontWeight: 'normal', margin: 0 }}>[ TIP OF THE DAY ]</h2></div>
             <p className="cp-muted">{tipOfTheDay()}</p>
           </section>
         </div>

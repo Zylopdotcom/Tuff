@@ -2,6 +2,8 @@ import { useState } from 'react'
 import type { Lesson } from '../data/lessons/types'
 import { shuffled } from '../lib/lessons'
 import type { LearningEvent } from '../lib/progress'
+import Burst from './Burst'
+import EduBot from './EduBot'
 import QuestionCard from './QuestionCard'
 
 type Props = { lesson: Lesson; log: (e: LearningEvent) => void; onDone: (allRight: boolean) => void }
@@ -16,9 +18,13 @@ export default function LevelQuiz({ lesson, log, onDone }: Props) {
     const all = right === questions.length
     return (
       <div className="cp-lesson">
-        <div className={`cp-note ${all ? 'ok' : ''}`} role="status">
-          <div style={{ fontSize: '20px', marginBottom: '4px' }}>{right} of {questions.length} right</div>
-          <span style={{ color: 'var(--primary)' }}>{all ? 'Everything right the first time: +10 XP when you finish the level.' : 'The ones you missed will come back in Practice, so they stick.'}</span>
+        <div className={`cp-note cp-won ${all ? 'ok' : ''}`} role="status">
+          <EduBot size={72} mood={all ? 'happy' : 'idle'} />
+          <div>
+            <div style={{ fontSize: '20px', marginBottom: '4px' }}>{right} of {questions.length} right</div>
+            <span style={{ color: 'var(--primary)' }}>{all ? 'Everything right the first time: +10 XP when you finish the level.' : 'The ones you missed will come back in Practice, so they stick.'}</span>
+          </div>
+          {all && <Burst />}
         </div>
         <div><button className="cp-btn primary" autoFocus onClick={() => onDone(all)}>GO TO THE CHALLENGE →</button></div>
       </div>

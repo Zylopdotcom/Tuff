@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { resolvePath } from '../data/languages'
 import { myAssignments, listSubmissions, assignmentStatus, type Assignment, type Submission } from '../lib/assignments'
 import { localDate } from '../lib/dates'
@@ -7,6 +7,7 @@ import { type AnswerEvent, myAnswers, topicsFor } from '../lib/mastery'
 import { type User, loadProfile, saveProfile } from '../lib/profile'
 import { type LearningEvent, type Progress, completeLevel, finishInterview, finishPractice, logEvent, recentXp, recordVisit } from '../lib/progress'
 import { rewardToasts } from '../lib/rewards'
+import { fetchEarly, lazyPage } from '../lib/lazyPage'
 import { linkTo, usePath } from '../lib/router'
 import { supabase } from '../lib/supabase'
 import { useUnread } from '../lib/unread'
@@ -14,19 +15,20 @@ import { useLoad } from '../lib/useLoad'
 import { levelInfo } from '../lib/xp'
 import AppShell, { type NavItem } from './AppShell'
 import Avatar from './Avatar'
+import { Loading } from './EduBot'
 import Home from './Home'
 import Toasts, { type Toast } from './Toasts'
 
-const loadLearn = () => import('./Learn')
-const Learn = lazy(loadLearn)
-const Practice = lazy(() => import('./Practice'))
-const Playground = lazy(() => import('./Playground'))
-const Stats = lazy(() => import('./Stats'))
-const Resources = lazy(() => import('./Resources'))
-const Interview = lazy(() => import('./Interview'))
-const StudentAssignments = lazy(() => import('./StudentAssignments'))
-const ClassChat = lazy(() => import('./ClassChat'))
-const Settings = lazy(() => import('./Settings'))
+const Learn = lazyPage(() => import('./Learn'), <Loading />)
+const Practice = lazyPage(() => import('./Practice'), <Loading />)
+const Playground = lazyPage(() => import('./Playground'), <Loading />)
+const Stats = lazyPage(() => import('./Stats'), <Loading />)
+const Resources = lazyPage(() => import('./Resources'), <Loading />)
+const Interview = lazyPage(() => import('./Interview'), <Loading />)
+const StudentAssignments = lazyPage(() => import('./StudentAssignments'), <Loading />)
+const ClassChat = lazyPage(() => import('./ClassChat'), <Loading />)
+const Settings = lazyPage(() => import('./Settings'), <Loading />)
+const PAGES = [Learn, Practice, Playground, Stats, Resources, Interview, StudentAssignments, ClassChat, Settings]
 
 type Props = {
   user: User
@@ -97,9 +99,9 @@ export default function Dashboard({ user, page, onUserUpdate, onLogout }: Props)
     return () => document.removeEventListener('visibilitychange', visit)
   }, [user.id])
 
-  // Fetch the lessons while the person is still looking at the first page, so they open at once.
+  // Fetch the other pages and the lessons while the person is still looking at the first one, so they open at once.
   useEffect(() => {
-    const timer = setTimeout(() => { loadLearn().catch(() => {}); loadLessons(path.id).catch(() => {}) }, 800)
+    const timer = setTimeout(() => fetchEarly([...PAGES.map(p => p.load()), loadLessons(path.id)]), 800)
     return () => clearTimeout(timer)
   }, [path.id])
 
@@ -168,7 +170,7 @@ export default function Dashboard({ user, page, onUserUpdate, onLogout }: Props)
       {/* Steps, levels and single assignments have a title of their own. */}
       {!subPage && (
         <header className="cp-topbar">
-          <h1 className="cp-title" style={{ margin: 0, overflowWrap: 'anywhere' }}>{page === 'home' ? `Hi, ${user.username}` : TITLES[page]}</h1>
+          <h1 className="cp-title" style={{ margin: 0, overflowWrap: 'anywhere' }}>{page === 'home' ? <>Hi, {user.username} <span className="cp-wave" aria-hidden="true">👋</span></> : TITLES[page]}</h1>
           <div style={{ display: 'flex', alignItems: 'center', gap: '14px', flexShrink: 0 }}>
             <a {...linkTo('/stats')} title={`${user.xp ?? 0} XP in total`} style={{ textDecoration: 'none', width: '150px' }} className="cp-hide-phone">
               <span style={{ fontSize: '12px' }}>Level {level.level} · {level.title}</span>
@@ -179,13 +181,11 @@ export default function Dashboard({ user, page, onUserUpdate, onLogout }: Props)
           </div>
         </header>
       )}
-      <Suspense fallback={<Loading />}>{screen()}</Suspense>
+      {screen()}
       <Toasts toasts={toasts} onDone={nextToast} />
     </AppShell>
   )
 }
-
-const Loading = () => <div className="cp-muted" role="status">Loading...</div>
 
 const LoadError = ({ what, onRetry }: { what: string; onRetry: () => void }) => (
   <div className="cp-note bad" role="alert">{what} could not be loaded. Check your connection. <button className="cp-btn small" style={{ marginLeft: '8px' }} onClick={onRetry}>TRY AGAIN</button></div>

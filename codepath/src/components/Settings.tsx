@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { resolvePath } from '../data/languages'
 import { friendlyAuthError } from '../lib/auth'
 import { type User, saveProfile } from '../lib/profile'
+import { applyMotion, moving } from '../lib/motion'
 import { linkTo } from '../lib/router'
 import { supabase } from '../lib/supabase'
 import { themes } from '../lib/themes'
@@ -27,6 +28,7 @@ const Note = ({ message }: { message: Message }) => (
 
 export default function Settings({ user, onUserUpdate, onLogout }: Props) {
   const { setThemeId, themeId } = useTheme()
+  const [motion, setMotion] = useState(moving)
   const student = user.role === 'student' // their teacher manages the account and the path
   const learner = !user.role || user.role === 'learner'
 
@@ -64,6 +66,11 @@ export default function Settings({ user, onUserUpdate, onLogout }: Props) {
             </button>
           ))}
         </div>
+        <label style={{ display: 'flex', alignItems: 'center', gap: '10px', marginTop: '16px', fontSize: '15px', cursor: 'pointer' }}>
+          <input type="checkbox" checked={motion} style={{ accentColor: 'var(--primary)', width: 18, height: 18 }}
+            onChange={e => { setMotion(e.target.checked); applyMotion(e.target.checked ? 'on' : 'off') }} />
+          <span>Animations <span className="cp-muted">· switch them off for a calm page</span></span>
+        </label>
       </section>
 
       {!student && <Password />}

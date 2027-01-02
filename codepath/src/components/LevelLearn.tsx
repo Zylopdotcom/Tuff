@@ -4,6 +4,7 @@ import { EXPLANATIONS, explainLesson, type LevelContext } from '../lib/levelAI'
 import type { LearningEvent } from '../lib/progress'
 import { runnableLanguage } from '../lib/runner'
 import CopyButton from './CopyButton'
+import { Thinking } from './EduBot'
 import RichText from './RichText'
 import RunPanel from './RunPanel'
 
@@ -53,7 +54,7 @@ export default function LevelLearn({ context, log, onNext, onSkip }: Props) {
         </div>
         <div role="status" aria-busy={busy}>
           {error ? <div className="cp-note bad">{error}</div>
-            : shown && <div className="cp-note">{texts[shown] ? <RichText text={texts[shown]} /> : <span className="cp-muted">EduBot is thinking...</span>}</div>}
+            : shown && <div className="cp-note">{texts[shown] ? <RichText text={texts[shown]} /> : <Thinking />}</div>}
         </div>
       </div>
 

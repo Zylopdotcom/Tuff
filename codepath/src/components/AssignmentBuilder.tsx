@@ -7,6 +7,7 @@ import {
 import { type ClassRow, commonPath } from '../lib/classroom'
 import type { User } from '../lib/profile'
 import { linkTo } from '../lib/router'
+import { Thinking } from './EduBot'
 import RichText from './RichText'
 
 export type BuilderRequest = { text: string; path: string }
@@ -166,9 +167,9 @@ export default function AssignmentBuilder({ classRow, students, teacherId, reque
               )
             })}
             {loading && (
-              <div className="cp-bubble">
+              <div className="cp-bubble live">
                 {partial && <RichText text={partial.split(/<a(?:ssignment>)?/i)[0]} />}
-                <span className="cp-muted">{/<assignment>/i.test(partial) ? 'Writing the assignment...' : partial ? '' : 'EduBot is thinking...'}</span>
+                {/<assignment>/i.test(partial) ? <Thinking>Writing the assignment</Thinking> : !partial && <Thinking />}
               </div>
             )}
             <div ref={bottom} />

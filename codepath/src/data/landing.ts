@@ -9,3 +9,8 @@ export const PATH_CARDS = [
   { id: 'cybersecurity', field: 'Cybersecurity', language: 'Python + Linux', desc: 'How systems are attacked, and how to protect them.' },
   { id: 'cpp', field: 'Systems & Embedded', language: 'C++', desc: 'Fast programs, robots and devices.' },
 ]
+
+// One color per path, for its picture (components/PathIcon.tsx) and its card.
+export const PATH_COLORS: Record<string, string> = {
+  javascript: '#00fff7', python: '#b98cff', kotlin: '#00ff88', swift: '#8fd3ff', csharp: '#ffb02e', cybersecurity: '#ff6b81', cpp: '#5aa9ff',
+}

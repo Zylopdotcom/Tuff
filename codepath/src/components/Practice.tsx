@@ -7,6 +7,8 @@ import { type AnswerEvent, type Topic, choosePractice, topicsFor } from '../lib/
 import { type LearningEvent, levelUrl } from '../lib/progress'
 import { linkTo } from '../lib/router'
 import { XP } from '../lib/xp'
+import Burst from './Burst'
+import EduBot from './EduBot'
 import QuestionCard from './QuestionCard'
 import Strength from './Strength'
 
@@ -85,12 +87,14 @@ export default function Practice({ path, completed, answers, log, onFinished }: 
     )
   }
 
+  const perfect = !!session && session.right === session.total
   const practised = session ? session.before.filter(b => session.cards.some(c => c.topic.key === b.key)) : []
   return (
     <div className="cp-stack" style={{ maxWidth: '760px', gap: '18px' }}>
+      {perfect && <Burst big />}
       {session ? (
         <section className="cp-card" role="status">
-          <h2 className="cp-title">{session.right === session.total ? 'Perfect session! 🎉' : `${session.right} of ${session.total} right the first time`}</h2>
+          <h2 className="cp-title" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}><EduBot size={64} mood={perfect ? 'happy' : 'idle'} />{perfect ? 'Perfect session!' : `${session.right} of ${session.total} right the first time`}</h2>
           <p className="cp-muted">{session.right > 0 ? `${Math.min(20, session.right * XP.practicePerAnswer)} XP for a session, up to 3 sessions a day. ` : ''}Topics you get right stay away longer; the others come back sooner.</p>
           <div className="cp-scroll" style={{ marginTop: '12px' }}>
             <table className="cp-table">

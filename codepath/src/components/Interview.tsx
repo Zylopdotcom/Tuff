@@ -2,6 +2,9 @@ import { useState } from 'react'
 import type { Language } from '../data/languages'
 import { aiErrorText, askAI, parseJson } from '../lib/ai'
 import { clip } from '../lib/text'
+import Burst from './Burst'
+import CountUp from './CountUp'
+import EduBot, { Thinking } from './EduBot'
 
 type Level = 'beginner' | 'junior'
 type Stage = 'setup' | 'asking' | 'evaluating' | 'report'
@@ -140,6 +143,7 @@ Respond ONLY with this JSON (no markdown, no backticks), with exactly ${QUESTION
       if (!Array.isArray(parsed.questions)) throw new Error('Unclear report')
       setReport(parsed)
       setStage('report')
+      window.scrollTo(0, 0) // the score is at the top
       save(parsed, qs.length)
     } catch (e) {
       setError(aiErrorText(e, 'Could not evaluate the interview.'))
@@ -177,8 +181,10 @@ Respond ONLY with this JSON (no markdown, no backticks), with exactly ${QUESTION
   if (stage === 'report' && report) {
     return (
       <div className="cp-stack" style={{ maxWidth: '820px' }}>
+        {overall >= 70 && <Burst big />}
         <div className="cp-card cp-row" style={{ gap: '24px' }}>
-          <div style={{ color: scoreColor(overall), fontSize: '44px' }}>{overall}%</div>
+          <EduBot size={72} mood={overall >= 70 ? 'happy' : 'idle'} />
+          <div style={{ color: scoreColor(overall), fontSize: '44px' }}><CountUp to={overall} />%</div>
           <div style={{ flex: 1, minWidth: '220px' }}>
             <div className="cp-muted">Overall · {level === 'beginner' ? 'beginner' : 'junior developer'}</div>
             <div className="cp-say">{report.verdict}</div>
@@ -226,7 +232,7 @@ Respond ONLY with this JSON (no markdown, no backticks), with exactly ${QUESTION
         </div>
       ))}
 
-      <div role="status">{loading && <span className="cp-muted">{stage === 'evaluating' ? 'The interviewer is scoring your answers...' : 'The interviewer is thinking...'}</span>}</div>
+      <div role="status">{loading && <Thinking>{stage === 'evaluating' ? 'The interviewer is scoring your answers' : 'The interviewer is thinking'}</Thinking>}</div>
       {error && (
         <div role="alert" className="cp-note bad">{error} <button className="cp-btn small" style={{ marginLeft: '8px' }}
           onClick={() => (stage === 'evaluating' ? evaluate(questions, answers) : fetchQuestion(questions, answers))}>TRY AGAIN</button></div>

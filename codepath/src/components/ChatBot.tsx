@@ -1,6 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { languages } from '../data/languages'
+import { PATH_COLORS } from '../data/landing'
 import { type ChatMessage, aiErrorText, streamEduBot } from '../lib/ai'
+import Burst from './Burst'
+import EduBot, { Thinking } from './EduBot'
+import PathIcon from './PathIcon'
 
 type Props = {
   onBack: () => void
@@ -91,45 +95,50 @@ export default function ChatBot({ onBack, onComplete }: Props) {
     ask(history)
   }
 
-  const bubble = (role: 'user' | 'assistant', text: string, key: string | number) => (
-    <div key={key} ref={key === messages.length - 1 ? lastRef : undefined} className={`eb-msg ${role}`}>
+  const bubble = (role: 'user' | 'assistant', text: ReactNode, key: string | number) => (
+    <div key={key} ref={key === messages.length - 1 ? lastRef : undefined} className={`eb-msg ${role} ${key === 'loading' ? 'live' : ''}`}>
       <div className="eb-who">{role === 'user' ? '[ YOU ]' : '[ EDUBOT ]'}</div>
       <div className="eb-text" dir="auto">{text}</div>
     </div>
   )
 
   return (
-    <main className="eb">
+    <main className="eb cp-glow">
       <style>{`
-        .eb { background:#050d12; height:100vh; height:100dvh; font-family:'Share Tech Mono',monospace; display:flex; flex-direction:column; color:#00fff7; }
+        .eb { background:#050d12; isolation:isolate; height:100vh; height:100dvh; font-family:'Share Tech Mono',monospace; display:flex; flex-direction:column; color:#00fff7; }
         .eb-pad { padding-left:max(18px, calc(50vw - 480px)); padding-right:max(18px, calc(50vw - 480px)); }
         .eb-msg { display:flex; flex-direction:column; gap:4px; align-items:flex-start; }
         .eb-msg.user { align-items:flex-end; }
         .eb-who { color:#7cc4ff; font-size:12px; letter-spacing:2px; }
         .eb-text { background:#071219; border:1px solid #00fff733; padding:14px 18px; font-size:15px; line-height:1.75; max-width:min(680px, 92%); white-space:pre-wrap; overflow-wrap:anywhere; }
         .eb-msg.user .eb-text { background:#0a1f2e; border-color:#7cc4ff66; color:#9fd0f5; }
+        .eb-path { position:relative; border:1px solid; background:#071219; padding:22px; animation:cp-pop-in 0.5s ease-out; }
         .eb-sub { color:#7cc4ff; font-size:13px; letter-spacing:1px; }
         .eb-line { font-size:14px; line-height:1.5; margin:5px 0; }
       `}</style>
 
       <nav className="eb-pad" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '14px', paddingBottom: '14px', borderBottom: '1px solid #00fff733' }}>
-        <div style={{ fontSize: '17px', letterSpacing: '2px' }}>CODE_PATH <span className="eb-sub">// EduBot</span></div>
+        <div style={{ fontSize: '17px', letterSpacing: '2px', display: 'flex', alignItems: 'center', gap: '14px' }}>
+          <EduBot size={52} mood={error ? 'oops' : loading ? (partial ? 'idle' : 'thinking') : path ? 'happy' : 'idle'} />
+          <span>CODE_PATH <span className="eb-sub cp-hide-phone">// EduBot</span></span>
+        </div>
         <button className="cp-btn" onClick={onBack} style={{ borderColor: '#7cc4ff', color: '#7cc4ff' }}>[ BACK ]</button>
       </nav>
 
       <div className="eb-pad" style={{ flex: 1, overflowY: 'auto', paddingTop: '24px', paddingBottom: '24px', display: 'flex', flexDirection: 'column', gap: '18px' }}>
         {messages.map((m, i) => bubble(m.role, m.role === 'assistant' ? clean(m.content) : m.content, i))}
-        {loading && bubble('assistant', clean(partial) || 'THINKING...', 'loading')}
+        {loading && bubble('assistant', clean(partial) || <Thinking>Thinking</Thinking>, 'loading')}
         {error && (
           <div role="alert" style={{ color: '#ff6b6b', fontSize: '14px' }}>
             {error} {!loading && !saving && messages.at(-1)?.role !== 'assistant' && <button className="cp-btn small" style={{ marginLeft: '10px' }} onClick={() => ask(messages)}>TRY AGAIN</button>}
           </div>
         )}
 
+        {path && <Burst key={path.id} big />}
         {path && !loading && (
-          <section style={{ border: '1px solid #00fff788', background: '#071219', padding: '22px' }} aria-label="Your path">
+          <section className="eb-path" style={{ borderColor: PATH_COLORS[path.id] }} aria-label="Your path">
             <div className="eb-sub">[ YOUR PATH ]</div>
-            <div style={{ fontSize: '24px', letterSpacing: '2px', margin: '6px 0' }}>{path.emoji} {path.field.toUpperCase()}</div>
+            <div style={{ fontSize: '24px', letterSpacing: '2px', margin: '10px 0', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '18px', color: PATH_COLORS[path.id] }}><PathIcon id={path.id} size={110} />{path.field.toUpperCase()}</div>
             <div className="eb-line" style={{ marginBottom: '16px' }}><span className="eb-sub">First language:</span> {path.firstLanguage}</div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '16px', marginBottom: '16px' }}>
               <div><div className="eb-sub">YOU WILL BE ABLE TO BUILD</div>{path.builds.map(b => <div key={b} className="eb-line">&gt; {b}</div>)}</div>
@@ -139,7 +148,7 @@ export default function ChatBot({ onBack, onComplete }: Props) {
             {path.steps.map((step, i) => (
               <div key={step.name} className="eb-line"><span className="eb-sub">{String(i + 1).padStart(2, '0')}</span> {step.name} <span className="eb-sub">// {step.detail}</span></div>
             ))}
-            <button className="cp-btn" onClick={accept} disabled={saving} style={{ marginTop: '20px', width: '100%', background: '#00fff720', borderColor: '#00fff7', color: '#00fff7', padding: '14px', fontSize: '14px', letterSpacing: '2px' }}>
+            <button className="cp-btn cp-shine" onClick={accept} disabled={saving} style={{ marginTop: '20px', width: '100%', background: '#00fff720', borderColor: '#00fff7', color: '#00fff7', padding: '14px', fontSize: '14px', letterSpacing: '2px' }}>
               {saving ? 'SAVING...' : '[ ACCEPT THIS PATH ]'}
             </button>
             <div className="eb-sub" style={{ marginTop: '12px', textAlign: 'center' }}>Not convinced? Tell EduBot why below and it will reconsider.</div>
