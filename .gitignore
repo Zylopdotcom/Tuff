@@ -1,0 +1,2 @@
+# Keeps searches out of the library files too, including those committed here long ago.
+node_modules/
